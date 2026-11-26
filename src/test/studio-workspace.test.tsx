@@ -12,9 +12,13 @@ describe('Studio workspace',()=>{
   const app=mount();
   const idea=await screen.findByLabelText('Describe your idea');
   fireEvent.change(idea,{target:{value:'Build a computer shop website'}});
+  expect(screen.queryByLabelText('Project description')).not.toBeInTheDocument();
+  expect(screen.queryByText('Estimated project total')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Continue to project brief'}));
   expect(screen.getByLabelText('Project description')).toHaveValue('Build a computer shop website');
   fireEvent.change(screen.getByLabelText('Project description'),{target:{value:'Build a catalogue'}});
-  expect(idea).toHaveValue('Build a catalogue');
+  fireEvent.click(screen.getByRole('button',{name:'Back to idea'}));
+  expect(screen.getByLabelText('Describe your idea')).toHaveValue('Build a catalogue');
   await waitFor(()=>{const drafts=JSON.parse(localStorage.getItem(KEY)??'[]');expect(drafts).toHaveLength(1);expect(drafts[0].brief.description).toBe('Build a catalogue');});
   app.unmount();mount();
   await waitFor(()=>expect(screen.getByLabelText('Describe your idea')).toHaveValue('Build a catalogue'));
@@ -22,6 +26,8 @@ describe('Studio workspace',()=>{
  it('changes fields according to service category',async()=>{
   mount();await screen.findByLabelText('Describe your idea');
   fireEvent.click(screen.getByRole('button',{name:/solve a problem/i}));
+  fireEvent.change(screen.getByLabelText('Describe your idea'),{target:{value:'Repair the broken menu'}});
+  fireEvent.click(screen.getByRole('button',{name:'Continue to project brief'}));
   expect(screen.getByLabelText('Existing website or repository')).toBeInTheDocument();
   expect(screen.getByLabelText('Expected behavior')).toBeInTheDocument();
   expect(screen.queryByLabelText('Number of pages')).not.toBeInTheDocument();
