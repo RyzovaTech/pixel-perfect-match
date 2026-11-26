@@ -156,8 +156,8 @@
 }
 
 @theme inline {
-  --font-sans: "Manrope", sans-serif;
-  --font-mono: "IBM Plex Mono", monospace;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-mono: "Manrope", system-ui, sans-serif;
   --color-success: var(--success);
   --color-brand-soft: var(--brand-soft);
   --color-brand-text: var(--brand-text);
@@ -464,3 +464,11 @@ body { font-size: 15px; }
  .optional-brief { border:0; max-width:780px; margin:auto; }
 }
 @media(max-width:760px) { .studio-header { gap:8px; } .studio-header > div:last-child { gap:6px; } .studio-header .status-badge { display:none; } .studio-header button { min-width:36px; padding-inline:8px; } }
+
+/* Ryzova's shared Manrope typography, including numerical UI and form controls. */
+html, body { font-family: var(--font-sans); font-optical-sizing: auto; font-kerning: normal; }
+button, input, textarea, select { font-family: inherit; }
+.brand-name { font-weight: 700; }
+.focus-idea .idea-heading { font-weight: 700; }
+.service-title, .brief-heading, .page-content h2 { font-weight: 650; }
+.price-total, .details-list dd, .nav-count, .brief-progress, .focus-step { font-variant-numeric: tabular-nums; }
