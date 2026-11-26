@@ -318,3 +318,111 @@ button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 .studio-sidebar { overflow-y: auto; }
 .studio-sidebar > * { flex-shrink: 0; }
 @media (max-width: 760px) { .page-content { padding-top: 56px; } }
+
+/* Focused Studio: one task per screen, generous native typography, no browser zoom. */
+:root:not([data-theme="light"]) {
+  --background: oklch(0.178 0.005 260);
+  --card: oklch(0.217 0.006 260);
+  --popover: oklch(0.225 0.006 260);
+  --sidebar: oklch(0.155 0.004 260);
+  --foreground: oklch(0.965 0.003 260);
+  --muted-foreground: oklch(0.73 0.009 260);
+  --primary: oklch(0.55 0.205 264);
+  --border: oklch(0.29 0.008 260);
+  --input: oklch(0.33 0.009 260);
+  --secondary: oklch(0.265 0.008 260);
+}
+:root { --radius: .75rem; }
+body { font-size: 15px; }
+.studio-sidebar { width: 248px; border-right: 0; padding: 22px 16px 16px; }
+.studio-sidebar.collapsed { width: 68px; padding-inline: 10px; }
+.studio-sidebar.collapsed .brand { justify-content: center; padding: 0; }
+.studio-sidebar.collapsed .new-project-button { justify-content: center; padding-inline: 0; }
+.studio-sidebar.collapsed .guest-profile { justify-content: center; padding-inline: 0; }
+.nav-item { height: 44px; font-size: 14px; }
+.nav-item svg { width: 19px; height: 19px; }
+.studio-header { height: 64px; border-bottom: 0; padding-inline: clamp(20px, 4vw, 48px); }
+.studio-header h1 { font-size: 15px; }
+.studio-header button { min-height: 38px; font-size: 12px; }
+.focus-progress { display:flex; flex-shrink:0; align-items:center; justify-content:space-between; padding: 8px clamp(20px,4vw,48px) 14px; gap:16px; }
+.focus-step { display:flex; align-items:center; gap:12px; color:var(--muted-foreground); font-size:12px; }
+.focus-step progress { width: 92px; height: 4px; accent-color:var(--primary); }
+.focus-stage select { background:var(--card); color:var(--foreground); padding:8px 12px; border:1px solid var(--border); border-radius:8px; font-size:13px; max-width: 210px; }
+.focus-intake, .focus-brief-wrap { flex:1; min-height:0; overflow:auto; }
+.focus-idea { width:min(100%, 820px); min-height:100%; margin:0 auto; padding: clamp(24px,5vh,64px) clamp(20px,4vw,36px) 32px; overflow:visible; justify-content:center; }
+.focus-intro { text-align:center; }
+.focus-idea .idea-heading { margin:0 0 18px; font-size:clamp(38px,5vw,58px); font-weight:650; line-height:1.12; letter-spacing:-.035em; }
+.focus-idea .intro-copy { margin:auto; max-width:none; font-size:16px; line-height:1.6; }
+.focus-idea .service-grid { gap:14px; margin-top:32px; }
+.focus-idea .service-card { height:auto; min-height:122px; padding:18px; border-radius:14px; gap:4px; }
+.focus-idea .service-icon { width:34px; height:34px; margin-bottom:7px; }
+.focus-idea .service-title { font-size:15px; }
+.focus-idea .service-copy { font-size:13px; line-height:1.45; }
+.focus-idea .suggestions { justify-content:center; margin:14px 0 6px; }
+.focus-idea .suggestions button { height:33px; font-size:12px; border-radius:20px; }
+.focus-idea .conversation { margin-top:0; padding-top:20px; }
+.focus-idea .composer { padding:16px; border-radius:18px; }
+.focus-idea .composer textarea { min-height:96px; font-size:16px; line-height:1.6; }
+.focus-idea .composer-actions button { min-height:38px; min-width:38px; }
+.focus-idea .composer-actions .send-button { width:auto; height:42px; padding:0 16px; font-size:14px; }
+.focus-idea .composer-note, .privacy-note { font-size:12px; line-height:1.6; text-align:center; color:var(--muted-foreground); margin-top:12px; }
+.privacy-note { font-size:11px; margin-top:4px; }
+.focus-brief-wrap .brief-panel { max-width:780px; margin:0 auto; padding:18px clamp(20px,4vw,36px) 40px; border:0; background:transparent; display:block; }
+.focus-brief-wrap .brief-header { padding:12px 0 24px; border:0; }
+.brief-back { padding:0; font-size:14px; color:var(--muted-foreground); margin-bottom:18px; }
+.focus-brief-wrap .brief-heading { font-size:clamp(28px,4vw,40px); letter-spacing:-.025em; }
+.brief-intro { margin-top:10px; font-size:15px; color:var(--muted-foreground); }
+.focus-brief-wrap .brief-progress { font-size:13px; }
+.focus-brief-wrap .brief-scroll { padding:12px 0; overflow:visible; }
+.focus-brief-wrap .estimate-panel { padding:22px 0 0; background:transparent; }
+.brief-compatibility { font-size:13px; color:var(--muted-foreground); line-height:1.6; margin-bottom:16px; }
+.field { margin-bottom:22px; }
+.field-label { font-size:14px; }
+.field-label .text-\[9px\] { font-size:11px; }
+.field input, .field textarea, .field select { font-size:16px; padding:12px 14px; border-radius:9px; background:var(--card); }
+.field-hint, .checkbox-row { font-size:13px; }
+.form-section-title { font-size:12px; margin-bottom:20px; }
+.form-section-title::after { opacity:.4; }
+.review-button { height:46px; font-size:15px; }
+.page-content { width:min(100%,1100px); margin:0 auto; padding:clamp(24px,4vw,48px); }
+.page-content h2 { font-size:32px; }
+.page-lead { font-size:15px; }
+.notice { font-size:14px; border-radius:8px; }
+.details-list > div { font-size:14px; }
+.project-row h3 { font-size:16px; }
+.project-row p, .settings-row p { font-size:13px; }
+.dialog-scroll { width:min(100% - 32px,620px); max-width:620px; padding:24px; }
+.dialog-scroll .text-xs { font-size:14px; }
+.dialog-scroll .text-\[11px\] { font-size:13px; }
+.dialog-scroll .text-\[10px\] { font-size:12px; }
+@media(max-width:900px) and (min-width:761px) {
+  .studio-sidebar:not(.collapsed) { width:220px; }
+  .studio-sidebar:not(.collapsed) .expanded-only { display:initial; }
+  .studio-sidebar:not(.collapsed) .nav-item { justify-content:flex-start; padding-inline:12px; }
+}
+@media(max-width:760px) {
+  .studio-sidebar.mobile-open { width:248px; padding:22px 16px 16px; }
+  .studio-sidebar.mobile-open .new-project-button { justify-content:flex-start; padding-inline:12px; }
+  .studio-sidebar.mobile-open .brand { justify-content:flex-start; }
+  .studio-sidebar.mobile-open .guest-profile { justify-content:flex-start; }
+  .studio-header { height:58px; padding:0 16px; }
+  .focus-progress { padding:4px 16px 12px; }
+  .focus-step { gap:6px; font-size:11px; }
+  .focus-step progress { width:48px; }
+  .focus-stage select { max-width:160px; font-size:12px; }
+  .focus-idea { justify-content:flex-start; padding:28px 18px; }
+  .focus-idea .idea-heading { font-size:39px; }
+  .focus-idea .intro-copy { font-size:14px; }
+  .focus-idea .service-grid { gap:9px; margin-top:24px; }
+  .focus-idea .service-card { padding:12px; min-height:122px; }
+  .focus-idea .service-title { font-size:14px; }
+  .focus-idea .service-copy { font-size:12px; }
+  .focus-idea .suggestions button { font-size:11px; }
+  .focus-idea .composer { padding:12px; }
+  .page-content { padding:56px 20px 28px; }
+}
+@media(max-width:360px) {
+  .focus-idea .service-grid { grid-template-columns:1fr; }
+  .focus-idea .service-card { min-height:96px; }
+  .focus-idea .composer-actions { flex-wrap:wrap; }
+}
