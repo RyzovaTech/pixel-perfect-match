@@ -292,7 +292,7 @@ function supportingPage(page: SupportingPage, input: StudioBuildInput, blueprint
 function validateSite(html: string, files: { name: string; content: string }[]) {
   const checks = [
     { label: "Single self-contained HTML entrypoint", passed: files.filter((f) => f.name === "index.html").length === 1 },
-    { label: "Document structure & responsive viewport", passed: /<!doctype html>/i.test(html) && /<main>/i.test(html) && /<\/html>/i.test(html) && /name="viewport"/i.test(html) },
+    { label: "Document structure & responsive viewport", passed: /<!doctype html>/i.test(html) && /<main(?:\s[^>]*)?>/i.test(html) && /<\/html>/i.test(html) && /name="viewport"/i.test(html) },
     { label: "No JavaScript or network dependencies", passed: !/<script\b|<iframe\b|<form\b|<link\b|<img\b|(?:https?:\/\/)/i.test(html) },
     { label: "Self-contained output under 100 KB", passed: html.length < 100_000 },
     { label: "Preview content security policy", passed: /Content-Security-Policy/.test(html) && /script-src 'none'/.test(html) },
