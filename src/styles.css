@@ -426,3 +426,41 @@ body { font-size: 15px; }
   .focus-idea .service-card { min-height:96px; }
   .focus-idea .composer-actions { flex-wrap:wrap; }
 }
+
+/* Optional synchronized brief, and progress derived from completed intake. */
+.focus-step progress { appearance:none; overflow:hidden; border:0; border-radius:6px; background:var(--secondary); }
+.focus-step progress::-webkit-progress-bar { background:var(--secondary); border-radius:6px; }
+.focus-step progress::-webkit-progress-value { background:var(--primary); border-radius:6px; }
+.focus-step progress::-moz-progress-bar { background:var(--primary); border-radius:6px; }
+.focus-intake.with-brief { display:grid; grid-template-columns:minmax(0,1fr) minmax(340px,400px); overflow:hidden; }
+.focus-intake.with-brief .focus-idea { overflow:auto; justify-content:flex-start; min-height:0; }
+.optional-brief { min-height:0; min-width:0; overflow:auto; border-left:1px solid var(--border); background:var(--card); }
+.optional-brief .brief-panel { display:block; border:0; background:transparent; }
+.optional-brief .brief-header { padding:20px 22px; border:0; }
+.optional-brief .brief-heading { font-size:22px; }
+.optional-brief .brief-scroll { overflow:visible; padding:14px 22px; }
+.optional-brief .estimate-panel { padding:20px 22px; }
+.github-connect { display:flex; flex-direction:column; gap:16px; }
+.github-access-row { display:flex; align-items:flex-start; gap:12px; padding:12px 0; border-top:1px solid var(--border); }
+.github-access-row svg { width:20px; flex-shrink:0; color:var(--muted-foreground); }
+.github-access-row strong { font-size:14px; }
+.github-access-row p { font-size:13px; color:var(--muted-foreground); margin-top:5px; }
+/* Keep the full first screen accessible on short desktop viewports. */
+@media(min-width:761px) and (max-height:780px) {
+ .studio-header { height:58px; }
+ .focus-progress { padding-block:4px 8px; }
+ .focus-idea { padding-top:20px; padding-bottom:18px; }
+ .focus-idea .idea-heading { font-size:clamp(36px,4vw,48px); margin-bottom:10px; }
+ .focus-idea .service-grid { margin-top:20px; }
+ .focus-idea .service-card { min-height:104px; padding:14px; }
+ .focus-idea .suggestions { margin:10px 0 0; }
+ .focus-idea .conversation { padding-top:12px; }
+ .focus-idea .composer textarea { min-height:70px; }
+ .focus-idea .composer { padding:12px; }
+}
+@media(max-width:980px) {
+ .focus-intake.with-brief { display:block; overflow:auto; }
+ .focus-intake.with-brief .focus-idea { display:none; }
+ .optional-brief { border:0; max-width:780px; margin:auto; }
+}
+@media(max-width:760px) { .studio-header { gap:8px; } .studio-header > div:last-child { gap:6px; } .studio-header .status-badge { display:none; } .studio-header button { min-width:36px; padding-inline:8px; } }
