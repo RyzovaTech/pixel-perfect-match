@@ -1,0 +1,6 @@
+node_modules/
+examples/demo.job.json
+*.log
+.env
+.env.*
+.DS_Store
