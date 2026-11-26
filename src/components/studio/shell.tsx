@@ -14,7 +14,7 @@ export function StudioShell() {
     { label: 'Drafts', to: '/drafts' as const, icon: FileText, count: projects.filter(p => p.status === 'draft').length },
     { label: 'In Progress', to: '/engineering' as const, icon: CircleDashed, count: 0 },
     { label: 'Completed Projects', to: '/completed' as const, icon: CircleCheck, count: 0 },
-    { label: 'Payments', to: '/payments' as const, icon: CreditCard, count: 0 },
+    { label: 'Payments', to: '/payments' as const, icon: CreditCard, count: projects.filter(p=>p.approved).length },
   ];
   return <div className="studio-shell">
     <aside className={`studio-sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`} aria-label="Main navigation">
@@ -32,6 +32,6 @@ export function StudioShell() {
       <Button variant="ghost" className="mt-3 h-6 text-muted-foreground" title={mobileOpen ? 'Close navigation' : collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={() => { if (mobileOpen) setMobileOpen(false); else setCollapsed(!collapsed); }}>{mobileOpen ? <X /> : collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
     </aside>
     <div className="studio-content"><Outlet /></div>
-    {!mobileOpen && <Button variant="ghost" size="icon" title="Open navigation" aria-label="Open navigation" className="fixed left-2 top-3 z-30 hidden max-[700px]:flex size-8" onClick={() => setMobileOpen(true)}><PanelLeftOpen /></Button>}
+    {!mobileOpen && <Button variant="ghost" size="icon" title="Open navigation" aria-label="Open navigation" className="fixed left-2 top-3 z-30 hidden max-[760px]:flex size-8" onClick={() => setMobileOpen(true)}><PanelLeftOpen /></Button>}
   </div>;
 }

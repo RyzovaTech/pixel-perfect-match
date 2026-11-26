@@ -1,0 +1,25 @@
+name: Studio frontend validation
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Production build and route generation
+        run: bun run build
+      - name: TypeScript
+        run: bunx --no-install tsc --noEmit
+      - name: Regression tests
+        run: bun run test

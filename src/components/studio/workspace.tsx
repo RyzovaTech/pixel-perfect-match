@@ -1,5 +1,4 @@
 import { useRef, useState, useEffect } from 'react';
-import { useParams } from '@tanstack/react-router';
 import { ArrowUp, ArrowUpRight, Plus, Paperclip, Link2, Github, Check, CircleCheck, PanelRightOpen, Lightbulb, Box, Wrench, X, ShieldCheck, FileText, ChevronRight, Pencil, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -10,10 +9,9 @@ import { BriefPanel } from './brief-panel';
 import { ReviewDialog } from './review-dialog';
 import { LifecycleView } from './lifecycle-views';
 import { BrandMark } from './brand';
-export function Workspace() {
+export function Workspace({ projectId }: { projectId?: string } = {}) {
   const studio = useStudio();
   const { current, updateBrief, update, changeService, storageError, ready } = studio;
-  const params = useParams({ strict: false });
   const [view, setView] = useState<Stage>('idea');
   const [briefOpen, setBriefOpen] = useState(true);
   const [mobilePanel, setMobilePanel] = useState('idea');
@@ -24,8 +22,9 @@ export function Workspace() {
   const [attachmentError, setAttachmentError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const composerInput = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { if (ready && params.projectId) studio.selectProject(params.projectId); }, [ready, params.projectId]);
-  useEffect(() => { setView('idea'); }, [current.id]);
+  useEffect(() => { if (ready && projectId) studio.selectProject(projectId); }, [ready, projectId]);
+  useEffect(() => { setView('idea'); setMobilePanel('idea'); setReviewOpen(false); }, [projectId]);
+  useEffect(() => { if (current.id === 'new-project') { setView('idea'); setMobilePanel('idea'); setBriefOpen(true); setReviewOpen(false); } }, [current.id]);
   const currentStep = current.approved ? 3 : current.submitted ? 1 : 0;
   const intake = view === 'idea' || view === 'brief';
   function review() { setReviewOpen(true); }
@@ -36,9 +35,11 @@ export function Workspace() {
     setLinkMode(''); setLinkValue(''); setLinkError('');
   }
   function exportBrief() { const blob = new Blob([JSON.stringify(current.brief, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${current.brief.name || 'project'}-brief.json`; a.click(); URL.revokeObjectURL(url); }
-  if (ready && params.projectId && !studio.projects.some(p => p.id === params.projectId)) return <div className="page-content"><h2>Project not found on this device</h2><p className="page-lead">Local drafts are only available in the browser where they were saved.</p><Button asChild><a href="/">New project</a></Button></div>;
+  if (!ready) return <main className="page-content" aria-busy="true">Loading local workspace…</main>;
+  if (projectId && !studio.projects.some(p => p.id === projectId)) return <div className="page-content"><h2>Project not found on this device</h2><p className="page-lead">Local drafts are only available in the browser where they were saved.</p><Button asChild><a href="/">New project</a></Button></div>;
+  if (projectId && current.id !== projectId) return <main className="page-content" aria-busy="true">Opening project…</main>;
   return <>
-    <header className="studio-header"><div className="flex items-center gap-3 min-w-0 max-[700px]:ml-8"><span className="text-muted-foreground"><Box className="size-4" /></span><h1 className="truncate">{current.brief.name || 'New project'}</h1><span className="status-badge"><span className="status-dot" />{current.status === 'draft' ? 'Draft' : current.status === 'awaiting-payment' ? 'Awaiting payment' : 'Demo payment'}</span></div><div className="flex gap-4 items-center"><span className={`header-saved text-[10px] flex items-center gap-1.5 ${storageError ? 'text-warning' : 'text-muted-foreground'}`}><CircleCheck className="size-3.5" />{storageError ? 'Local save unavailable' : 'Saved locally'}</span><Button variant="outline" size="sm" className="text-[10px] h-8" onClick={exportBrief} title="Export project brief"><Download /><span className="max-[700px]:hidden">Export brief</span></Button></div></header>
+    <header className="studio-header"><div className="flex items-center gap-3 min-w-0 max-[760px]:ml-8"><span className="text-muted-foreground"><Box className="size-4" /></span><h1 className="truncate">{current.brief.name || 'New project'}</h1><span className="status-badge"><span className="status-dot" />{current.status === 'draft' ? 'Draft' : current.status === 'awaiting-payment' ? 'Awaiting payment' : 'Demo payment'}</span></div><div className="flex gap-4 items-center"><span className={`header-saved text-[10px] flex items-center gap-1.5 ${storageError ? 'text-warning' : 'text-muted-foreground'}`}><CircleCheck className="size-3.5" />{storageError ? 'Local save unavailable' : 'Saved locally'}</span><Button variant="outline" size="sm" className="text-[10px] h-8" onClick={exportBrief} title="Export project brief"><Download /><span className="max-[760px]:hidden">Export brief</span></Button></div></header>
     <div className="lifecycle" aria-label="Project lifecycle">{STAGES.map((stage, index) => <div className="lifecycle-step" key={stage.key}><Button variant="ghost" className={`step-link ${index === currentStep ? 'current' : ''} ${index < currentStep ? 'done' : ''}`} aria-current={index === currentStep ? 'step' : undefined} title={index > currentStep ? `${stage.label} · demonstration view` : stage.label} onClick={() => { if (stage.key === 'payment' || stage.key === 'pricing') { setView(stage.key); review(); } else { setView(stage.key); if (stage.key === 'brief') { setBriefOpen(true); setMobilePanel('brief'); } } }}><span className="step-circle">{index < currentStep ? <Check className="size-3" /> : index + 1}</span>{stage.label}</Button>{index !== STAGES.length - 1 && <div className="step-line" />}</div>)}</div>
     {intake ? <><div className="mobile-tabs"><Button variant={mobilePanel === 'idea' ? 'secondary' : 'ghost'} onClick={() => setMobilePanel('idea')} aria-pressed={mobilePanel === 'idea'}><Lightbulb />Idea</Button><Button variant={mobilePanel === 'brief' ? 'secondary' : 'ghost'} onClick={() => { setBriefOpen(true); setMobilePanel('brief'); }} aria-pressed={mobilePanel === 'brief'}><FileText />Project Brief</Button></div><div className={`intake-grid ${!briefOpen ? 'brief-hidden' : ''}`}>
       <main className={`idea-panel ${mobilePanel !== 'idea' ? 'mobile-hidden' : ''}`}>
