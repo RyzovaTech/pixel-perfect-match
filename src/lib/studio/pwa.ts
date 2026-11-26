@@ -1,0 +1,1 @@
+export function registerStudioPwa(){if(typeof window==='undefined'||!window.isSecureContext||!('serviceWorker' in navigator)||import.meta.env.DEV)return;void navigator.serviceWorker.register('/studio-sw.js',{scope:'/'}).catch(()=>{/* Installation is optional; browser workspace remains usable. */});}
