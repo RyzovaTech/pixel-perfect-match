@@ -304,8 +304,9 @@ function validateSite(html: string, files: { name: string; content: string }[]) 
 export async function buildStudioSite(
   input: StudioBuildInput,
   onProgress?: (stage: "plan" | "generate" | "validate") => void,
+  options: { mode?: "template-only" | "auto" } = {},
 ): Promise<StudioArtifact> {
-  const enabled = Boolean(process.env.OPENAI_API_KEY && process.env.STUDIO_AI_MODEL);
+  const enabled = options.mode !== "template-only" && Boolean(process.env.OPENAI_API_KEY && process.env.STUDIO_AI_MODEL);
   // Never silently pretend a template was AI-generated. If the key exists but
   // generation fails, report the failure instead of claiming successful AI work.
   const blueprint = enabled ? await aiBlueprint(input) : templateBlueprint(input);
