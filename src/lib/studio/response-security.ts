@@ -9,5 +9,6 @@ export function secureStudioResponse(request:Request,response:Response):Response
  if(type.includes('text/html')||path.startsWith('/api/')||path.startsWith('/_server')||request.method!=='GET'){
   headers.set('Cache-Control','private, no-store');
  }
+ if(response.status===0 || response.status===101)return response;
  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }
