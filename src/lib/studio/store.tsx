@@ -5,35 +5,55 @@ import { estimate } from './pricing';
 import { missingFields } from './brief';
 const STORAGE_KEY = 'ryzova-studio-drafts-v1';
 interface StudioState { projects: Project[]; current: Project; ready: boolean; storageError: boolean; theme: string; setTheme: (theme: string) => void; updateBrief: (patch: Partial<Brief>) => void; update: (patch: Partial<Project>) => void; changeService: (service: Service) => void; newProject: () => void; selectProject: (id: string) => void; approve: () => boolean; removeProject: (id: string) => void; clearDrafts: () => void }
+interface WorkspaceState {projects: Project[]; current: Project}
 const StudioContext = createContext<StudioState | null>(null);
+function isStoredProject(value: unknown): value is Project {
+  if (!value || typeof value !== 'object') return false;
+  const p = value as Project;
+  if (typeof p.id !== 'string' || !p.id || p.id === 'new-project' || !p.brief || !['make','solve'].includes(p.service) || !['draft','awaiting-payment','demo-payment-recorded'].includes(p.status)) return false;
+  const template = emptyProject().brief;
+  if (!Object.entries(template).every(([key, initial]) => {
+    const actual = p.brief[key as keyof Brief];
+    return Array.isArray(initial) ? Array.isArray(actual) && actual.every(x=>typeof x==='string') : typeof actual === typeof initial;
+  })) return false;
+  if (!Array.isArray(p.attachments) || !p.attachments.every(a=>a && typeof a.name==='string' && typeof a.size==='number' && typeof a.type==='string') || !Array.isArray(p.feedback) || !p.feedback.every(x=>typeof x==='string')) return false;
+  if (p.status === 'draft') return p.approved === null;
+  const q = p.approved?.quote;
+  return !!p.approved?.brief && !!q && Array.isArray(q.lines) && q.lines.every(l=>l && typeof l.label==='string' && Number.isFinite(l.amount)) && [q.total,q.upfront,q.balance].every(Number.isFinite);
+}
 export function StudioProvider({ children }: { children: ReactNode }) {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [current, setCurrent] = useState<Project>(() => emptyProject());
+  const [state, setState] = useState<WorkspaceState>(()=>({projects:[],current:emptyProject()}));
+  const { projects, current } = state;
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const [theme, setThemeValue] = useState('dark');
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) { const parsed: unknown = JSON.parse(raw); if (Array.isArray(parsed)) { const valid = parsed.filter((p: Project) => p && typeof p.id === 'string' && p.brief && typeof p.brief.description === 'string' && Array.isArray(p.brief.features) && Array.isArray(p.attachments) && Array.isArray(p.feedback)); setProjects(valid); const draft = valid.find((p: Project) => p.status === 'draft'); if (draft) setCurrent(draft); } }
+      if (raw) { const parsed: unknown = JSON.parse(raw); if (!Array.isArray(parsed)) throw new Error('Invalid draft storage'); const valid=parsed.filter(isStoredProject); if(valid.length!==parsed.length) setStorageError(true); setState({projects:valid,current:valid.find(p=>p.status==='draft')??emptyProject()}); }
       const storedTheme = localStorage.getItem('ryzova-theme'); if (storedTheme === 'light') { setThemeValue('light'); document.documentElement.dataset['theme'] = 'light'; }
     } catch { setStorageError(true); }
     setReady(true);
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   }, []);
-  useEffect(() => { if (ready) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(projects)); } catch { setStorageError(true); } } }, [projects, ready]);
-  function update(patch: Partial<Project>) {
-    setCurrent(previous => {
-      const next = { ...previous, ...patch, id: previous.id === 'new-project' ? crypto.randomUUID() : previous.id, updatedAt: new Date().toISOString() };
-      setProjects(all => { const index = all.findIndex(p => p.id === next.id); return index < 0 ? [next, ...all] : all.map(p => p.id === next.id ? next : p); });
-      return next;
+  useEffect(() => { if (ready && !storageError) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(projects)); } catch { setStorageError(true); } } }, [projects, ready, storageError]);
+  function mutate(transform: (previous: Project) => Project) {
+    if(!ready) return;
+    const id = crypto.randomUUID();
+    const updatedAt = new Date().toISOString();
+    setState(previous=>{
+      const changed=transform(previous.current);
+      if(changed===previous.current) return previous;
+      const next={...changed,id:previous.current.id==='new-project'?id:previous.current.id,updatedAt};
+      const exists=previous.projects.some(p=>p.id===next.id);
+      return {current:next,projects:exists?previous.projects.map(p=>p.id===next.id?next:p):[next,...previous.projects]};
     });
   }
-  function updateBrief(patch: Partial<Brief>) { if (current.approved) return; update({ brief: { ...current.brief, ...patch } }); }
-  function changeService(service: Service) { if (current.approved) return; const category = service === 'make' ? 'starter-website' : 'repair-0'; const selected = categoryFor(category); update({ service, brief: { ...current.brief, category, features: [], pages: selected?.includedPages || 1 } }); }
-  function approve() { const quote = estimate(current.brief); if (missingFields(current.brief).length || quote.reviewRequired) return false; update({ status: 'awaiting-payment', approved: { brief: structuredClone(current.brief), quote: structuredClone(quote), approvedAt: new Date().toISOString() } }); return true; }
+  function update(patch: Partial<Project>) { mutate(previous=>({...previous,...patch,...(previous.approved?{brief:previous.brief,approved:previous.approved,service:previous.service}:{} )})); }
+  function updateBrief(patch: Partial<Brief>) { mutate(previous=>previous.approved?previous:{...previous,brief:{...previous.brief,...patch}}); }
+  function changeService(service: Service) { const category = service==='make'?'starter-website':'repair-0'; mutate(previous=>previous.approved||previous.service===service?previous:{...previous,service,brief:{...previous.brief,category,features:[],pages:categoryFor(category)?.includedPages||1}}); }
+  function approve() { const quote=estimate(current.brief); if(!ready||current.approved||missingFields(current.brief).length||quote.reviewRequired) return false; const approvedAt=new Date().toISOString(); mutate(previous=>{ const latest=estimate(previous.brief); return previous.approved||missingFields(previous.brief).length||latest.reviewRequired?previous:{...previous,status:'awaiting-payment',approved:{brief:structuredClone(previous.brief),quote:latest,approvedAt}}; }); return true; }
   function setTheme(value: string) { setThemeValue(value); document.documentElement.dataset['theme'] = value; try { localStorage.setItem('ryzova-theme', value); } catch { setStorageError(true); } }
-  function removeProject(id: string) { setProjects(all => all.filter(p => p.id !== id)); if (current.id === id) setCurrent(emptyProject()); }
-  return <StudioContext.Provider value={{ projects, current, ready, storageError, theme, setTheme, updateBrief, update, changeService, newProject: () => setCurrent(emptyProject()), selectProject: id => { const project = projects.find(p => p.id === id); if (project) setCurrent(project); }, approve, removeProject, clearDrafts: () => { setProjects(all => all.filter(p => p.status !== 'draft')); if (current.status === 'draft') setCurrent(emptyProject()); } }}>{children}</StudioContext.Provider>;
+  function removeProject(id: string) { setState(s=>({projects:s.projects.filter(p=>p.id!==id),current:s.current.id===id?emptyProject():s.current})); }
+  return <StudioContext.Provider value={{projects,current,ready,storageError,theme,setTheme,updateBrief,update,changeService,newProject:()=>setState(s=>({...s,current:emptyProject()})),selectProject:id=>setState(s=>{const project=s.projects.find(p=>p.id===id);return project&&project!==s.current?{...s,current:project}:s;}),approve,removeProject,clearDrafts:()=>{setState(s=>({projects:s.projects.filter(p=>p.status!=='draft'),current:s.current.status==='draft'?emptyProject():s.current}));}}}>{children}</StudioContext.Provider>;
 }
-export function useStudio() { const value = useContext(StudioContext); if (!value) throw new Error('StudioProvider is required'); return value; }
+export function useStudio() { const value=useContext(StudioContext); if(!value) throw new Error('StudioProvider is required'); return value; }
