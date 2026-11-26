@@ -10,6 +10,8 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import { StudioProvider } from "@/lib/studio/store";
+import { registerStudioPwa } from "@/lib/studio/pwa";
+import { StudioPwaProvider } from "@/components/studio/pwa-settings";
 import { StudioShell } from "@/components/studio/shell";
 
 import appCss from "../styles.css?url";
@@ -38,10 +40,10 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  console.error(error);
+  if (import.meta.env.DEV) console.error(error);
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    if (import.meta.env.DEV) reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
   return (
@@ -86,6 +88,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Ryzova Studio" },
       { name: "description", content: "Your idea. Our engineering." },
       { name: "author", content: "Ryzova" },
+      { name: "theme-color", content: "#101216" },
+      { name: "referrer", content: "no-referrer" },
       { property: "og:title", content: "Ryzova Studio" },
       { property: "og:description", content: "Your idea. Our engineering." },
       { property: "og:type", content: "website" },
@@ -96,7 +100,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/studio-icon.svg", type: "image/svg+xml" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
   shellComponent: RootShell,
@@ -121,11 +126,12 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => { registerStudioPwa(); }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <StudioProvider><StudioShell /></StudioProvider>
+      <StudioProvider><StudioPwaProvider><StudioShell /></StudioPwaProvider></StudioProvider>
     </QueryClientProvider>
   );
 }
