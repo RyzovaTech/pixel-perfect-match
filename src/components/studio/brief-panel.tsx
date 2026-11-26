@@ -1,9 +1,8 @@
-import { FileText, PanelRightClose, ArrowRight, ChevronDown, LockKeyhole } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useStudio } from '@/lib/studio/store';
 import { categoryFor, CATALOGUE, featuresFor } from '@/lib/studio/catalogue';
 import { completeness } from '@/lib/studio/brief';
-import { estimate, usd } from '@/lib/studio/pricing';
 import { assessLegacyScope } from '@/lib/studio/legacy-contract';
 import type { Brief } from '@/lib/studio/types';
 import { useState } from 'react';
@@ -15,13 +14,12 @@ export function BriefPanel({ onCollapse, onReview, mobileHidden }: { onCollapse:
   const [more, setMore] = useState(false);
   const brief = current.brief;
   const category = categoryFor(brief.category);
-  const quote = current.approved?.quote ?? estimate(brief);
   const percent = completeness(brief);
   const compatibility = assessLegacyScope(brief);
   const locked = current.approved !== null;
   const field = (key: keyof Brief, label: string, required = false, multiline = false, placeholder = '') => <BriefField label={label} value={typeof brief[key] === 'string' ? brief[key] as string : ''} onChange={value => updateBrief({ [key]: value })} required={required} multiline={multiline} placeholder={placeholder} disabled={locked} />;
   return <aside className={`brief-panel ${mobileHidden ? 'mobile-hidden' : ''}`} aria-label="Project Brief">
-    <div className="brief-header"><div className="flex justify-between items-center"><h2 className="brief-heading"><FileText className="size-4 text-muted-foreground" />Project Brief</h2><Button variant="ghost" size="icon" className="size-6 text-muted-foreground" title="Collapse project brief" onClick={onCollapse}><PanelRightClose /></Button></div><p className="mt-2 text-[10px] text-muted-foreground">A clear brief. A better build.</p><div className="brief-progress"><span>Brief completeness</span><span className="text-brand-text font-mono">{percent}%</span></div><div className="progress-track"><progress value={percent} max={100} aria-label="Brief completeness" /></div></div>
+    <div className="brief-header"><div className="flex justify-between items-center"><Button variant="ghost" className="brief-back" onClick={onCollapse}><ArrowLeft /> Back to idea</Button></div><h2 className="brief-heading">Let’s define your project.</h2><p className="brief-intro">A few details help us understand exactly what you need.</p><div className="brief-progress"><span>Brief completeness</span><span className="text-brand-text font-mono">{percent}%</span></div><div className="progress-track"><progress value={percent} max={100} aria-label="Brief completeness" /></div></div>
     <div className="brief-scroll">
       {locked && <div className="notice mb-5 flex gap-2"><LockKeyhole className="size-4 shrink-0 mt-1" />Approved scope is locked. Start a new project for additional work.</div>}
       <div className="form-section-title">Project essentials</div>
@@ -46,6 +44,6 @@ export function BriefPanel({ onCollapse, onReview, mobileHidden }: { onCollapse:
       <Button variant="ghost" className="w-full justify-between px-0 text-[11px] text-muted-foreground" onClick={() => setMore(!more)}>Technical & delivery preferences<ChevronDown className={more ? 'rotate-180' : ''} /></Button>
       {more && <div className="mt-5">{field('technical', category?.kind === 'app' ? 'User roles, security & technical needs' : 'Technical requirements', false, true)}{field('delivery', 'Delivery & hosting preferences', false, false)}{field('instructions', 'Content availability & additional instructions', false, true)}</div>}
     </div>
-    <div className="estimate-panel">{compatibility.kind !== "incomplete" && <p className="text-[10px] leading-5 text-muted-foreground mb-2" role="status">{current.attachments.length ? "Reference attachments need engineering review." : compatibility.reason}</p>}<div className="estimate-label"><span>Estimated project total</span><span className="demo-label">Demo pricing</span></div>{quote.reviewRequired ? <p className="text-sm font-medium py-3">Custom engineering review required.</p> : <div className="price-total">{usd(quote.total)}<small>USD</small></div>}<p className="estimate-footnote">{quote.reviewRequired ? 'A final quote needs an engineering review.' : `${usd(quote.upfront)} upfront · ${quote.balance ? '50% before final delivery' : '100% before engineering'}`}</p><Button className="review-button" onClick={onReview}>Review brief & pricing<ArrowRight className="ml-auto" /></Button><p className="text-[8px] text-center text-muted-foreground mt-3">No payment until you approve the scope.</p></div>
+    <div className="estimate-panel">{compatibility.kind !== "incomplete" && <p className="brief-compatibility" role="status">{current.attachments.length ? "Reference attachments need engineering review." : compatibility.reason}</p>}<Button className="review-button" onClick={onReview}>Review brief & pricing<ArrowRight className="ml-auto" /></Button><p className="privacy-note">No payment until you approve the scope.</p></div>
   </aside>;
 }
