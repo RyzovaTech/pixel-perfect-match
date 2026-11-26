@@ -4,6 +4,7 @@ import { useStudio } from '@/lib/studio/store';
 import { categoryFor, CATALOGUE, featuresFor } from '@/lib/studio/catalogue';
 import { completeness } from '@/lib/studio/brief';
 import { estimate, usd } from '@/lib/studio/pricing';
+import { assessLegacyScope } from '@/lib/studio/legacy-contract';
 import type { Brief } from '@/lib/studio/types';
 import { useState } from 'react';
 export function BriefField({ label, value, onChange, required = false, multiline = false, placeholder = '', hint = '', type = 'text', disabled = false }: { label: string; value: string | number; onChange: (value: string) => void; required?: boolean; multiline?: boolean; placeholder?: string; hint?: string; type?: string; disabled?: boolean }) {
@@ -16,6 +17,7 @@ export function BriefPanel({ onCollapse, onReview, mobileHidden }: { onCollapse:
   const category = categoryFor(brief.category);
   const quote = current.approved?.quote ?? estimate(brief);
   const percent = completeness(brief);
+  const compatibility = assessLegacyScope(brief);
   const locked = current.approved !== null;
   const field = (key: keyof Brief, label: string, required = false, multiline = false, placeholder = '') => <BriefField label={label} value={typeof brief[key] === 'string' ? brief[key] as string : ''} onChange={value => updateBrief({ [key]: value })} required={required} multiline={multiline} placeholder={placeholder} disabled={locked} />;
   return <aside className={`brief-panel ${mobileHidden ? 'mobile-hidden' : ''}`} aria-label="Project Brief">
@@ -44,6 +46,6 @@ export function BriefPanel({ onCollapse, onReview, mobileHidden }: { onCollapse:
       <Button variant="ghost" className="w-full justify-between px-0 text-[11px] text-muted-foreground" onClick={() => setMore(!more)}>Technical & delivery preferences<ChevronDown className={more ? 'rotate-180' : ''} /></Button>
       {more && <div className="mt-5">{field('technical', category?.kind === 'app' ? 'User roles, security & technical needs' : 'Technical requirements', false, true)}{field('delivery', 'Delivery & hosting preferences', false, false)}{field('instructions', 'Content availability & additional instructions', false, true)}</div>}
     </div>
-    <div className="estimate-panel"><div className="estimate-label"><span>Estimated project total</span><span className="demo-label">Demo pricing</span></div>{quote.reviewRequired ? <p className="text-sm font-medium py-3">Custom engineering review required.</p> : <div className="price-total">{usd(quote.total)}<small>USD</small></div>}<p className="estimate-footnote">{quote.reviewRequired ? 'A final quote needs an engineering review.' : `${usd(quote.upfront)} upfront · ${quote.balance ? '50% before final delivery' : '100% before engineering'}`}</p><Button className="review-button" onClick={onReview}>Review brief & pricing<ArrowRight className="ml-auto" /></Button><p className="text-[8px] text-center text-muted-foreground mt-3">No payment until you approve the scope.</p></div>
+    <div className="estimate-panel">{compatibility.kind !== "incomplete" && <p className="text-[10px] leading-5 text-muted-foreground mb-2" role="status">{current.attachments.length ? "Reference attachments need engineering review." : compatibility.reason}</p>}<div className="estimate-label"><span>Estimated project total</span><span className="demo-label">Demo pricing</span></div>{quote.reviewRequired ? <p className="text-sm font-medium py-3">Custom engineering review required.</p> : <div className="price-total">{usd(quote.total)}<small>USD</small></div>}<p className="estimate-footnote">{quote.reviewRequired ? 'A final quote needs an engineering review.' : `${usd(quote.upfront)} upfront · ${quote.balance ? '50% before final delivery' : '100% before engineering'}`}</p><Button className="review-button" onClick={onReview}>Review brief & pricing<ArrowRight className="ml-auto" /></Button><p className="text-[8px] text-center text-muted-foreground mt-3">No payment until you approve the scope.</p></div>
   </aside>;
 }
