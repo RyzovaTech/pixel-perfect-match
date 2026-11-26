@@ -1,0 +1,18 @@
+{
+  "name": "@ryzova/studio-isolated-worker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Staff-only Studio sandbox execution pilot; not a website runtime dependency",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "demo": "node examples/create-demo.mjs",
+    "run": "node run.mjs"
+  },
+  "dependencies": {
+    "@vercel/sandbox": "4.0.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
