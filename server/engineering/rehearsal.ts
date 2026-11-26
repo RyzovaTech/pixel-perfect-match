@@ -4,6 +4,7 @@ import { planEngineering } from '../../src/lib/studio/engineering-spec';
 import { prepareLegacyBuild } from '../legacy-studio/bridge';
 import { buildStudioSite, type StudioArtifact } from '../legacy-studio/api/_studio-engine';
 import { zipStudioFiles } from '../legacy-studio/src/lib/studio-zip';
+import { calculateBundleFingerprint, prepareStudioWorkerJob } from '../legacy-studio/studio-worker/policy.mjs';
 
 type State='awaiting-test-advance'|'running'|'review-ready'|'revision-requested'|'approved'|'needs-review'|'exported';
 type Step='specification'|'blueprint'|'generation'|'static-validation'|'preview';
@@ -28,11 +29,13 @@ export function createEngineeringRehearsal(brief:Brief,totalCents:number){
  let version:string|null=null;
  let approvedVersion:string|null=null;
  let revisions:Revision[]=[];
+ let workerPlanPrepared=false;
  function snapshot(){
   return {id,mode:'internal-rehearsal' as const,state,completed:[...completed],spec:structuredClone(spec),version,
    testSettlement:{totalCents,advanceCents:advance,recordedCents:testPaid,liveVerified:false as const},
    validation:artifact?.validation.map(c=>({...c}))??[],revisions:structuredClone(revisions),
    preview:artifact&&version?{kind:'conceptual' as const,pages:artifact.files.filter(f=>f.name.endsWith('.html')).map(f=>f.name),version}:null,
+   workerValidation:{planPrepared:workerPlanPrepared,executed:false as const},
    customerDeliveryAvailable:false as const};
  }
  function recordTestSettlement(cents:number){
@@ -59,8 +62,11 @@ export function createEngineeringRehearsal(brief:Brief,totalCents:number){
      pages.length!==spec.expectedPages.length||!spec.expectedPages.every(p=>pages.includes(p)))throw new Error('Artifact fails scope validation');
    // Exercise archive constraints without exposing the source to the caller.
    zipStudioFiles(output.files);
+   const workerFingerprint=calculateBundleFingerprint(output.files).bundleSha256;
+   prepareStudioWorkerJob({mode:'static_site',files:output.files,expectedBundleSha256:workerFingerprint});
+   workerPlanPrepared=true;
    artifact=output;version=fingerprint(output.files);completed.push('preview');state='review-ready';
-  }catch{artifact=null;version=null;state='needs-review';}
+  }catch{artifact=null;version=null;workerPlanPrepared=false;state='needs-review';}
   return snapshot();
  }
  function requestRevision(expectedVersion:string,note:string){
