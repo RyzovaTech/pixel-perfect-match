@@ -24,6 +24,7 @@ export function Workspace({ projectId }: { projectId?: string } = {}) {
   const composerInput = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (ready && projectId) studio.selectProject(projectId); }, [ready, projectId]);
   useEffect(() => { setView('idea'); setMobilePanel('idea'); setReviewOpen(false); }, [projectId]);
+  useEffect(() => { if (current.id === 'new-project') { setView('idea'); setMobilePanel('idea'); setBriefOpen(true); setReviewOpen(false); } }, [current.id]);
   const currentStep = current.approved ? 3 : current.submitted ? 1 : 0;
   const intake = view === 'idea' || view === 'brief';
   function review() { setReviewOpen(true); }
