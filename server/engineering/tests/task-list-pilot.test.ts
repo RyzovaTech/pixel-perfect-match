@@ -57,6 +57,11 @@ describe("Phase 08 bounded internal software pipeline", () => {
     expect(ready.customerDeliveryAvailable).toBe(false);
     expect(() => job.exportInternalZip()).toThrow();
     expect(() => job.approve("wrong")).toThrow();
+    expect(() => job.approve(ready.version!)).toThrow();
+    expect(() => job.reviewInternalSource("wrong")).toThrow();
+    const reviewed = job.reviewInternalSource(ready.version!);
+    expect(reviewed).toHaveLength(5);
+    reviewed[0].content = "modified external copy";
     job.approve(ready.version!);
     const zip = job.exportInternalZip();
     expect(new DataView(await zip.arrayBuffer()).getUint32(0,true)).toBe(0x04034b50);
