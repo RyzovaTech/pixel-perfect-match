@@ -119,7 +119,7 @@ export function createTaskListEngineeringPilot(input: Parameters<typeof planTask
   let state: State = "planned";
   let completed = ["A", "B", "C"];
   let attempts = 0, checks = 0;
-  let artifact: Source[] | null = null, version: string | null = null, approved: string | null = null;
+  let artifact: Source[] | null = null, version: string | null = null, approved: string | null = null, reviewed: string | null = null;
   let reason: string | null = null;
   function snapshot() {
     return { state, completed: [...completed], spec: structuredClone(spec), scopeHash, attempts, checks,
@@ -154,8 +154,14 @@ export function createTaskListEngineeringPilot(input: Parameters<typeof planTask
     state = "needs-review"; artifact = null; version = null;
     return snapshot();
   }
+  // Trusted staff only: review exact source as inert text; never render or execute it on the host.
+  function reviewInternalSource(expectedVersion: string) {
+    if (state !== "review-ready" || !artifact || !version || expectedVersion !== version) throw new Error("Exact review version required");
+    reviewed = version;
+    return structuredClone(artifact);
+  }
   function approve(expectedVersion: string) {
-    if (state !== "review-ready" || !version || expectedVersion !== version) throw new Error("Exact artifact approval required");
+    if (state !== "review-ready" || !version || expectedVersion !== version || reviewed !== version) throw new Error("Exact artifact source review and approval required");
     approved = version; state = "approved"; return snapshot();
   }
   function exportInternalZip() {
@@ -164,7 +170,7 @@ export function createTaskListEngineeringPilot(input: Parameters<typeof planTask
     const archive = zipStudioFiles(artifact);
     state = "exported"; completed.push("I"); return archive;
   }
-  return { snapshot, run, approve, exportInternalZip };
+  return { snapshot, run, reviewInternalSource, approve, exportInternalZip };
 }
 
 /** Explicitly enabled, staff-operated adapter to the existing network-denied microVM worker.
