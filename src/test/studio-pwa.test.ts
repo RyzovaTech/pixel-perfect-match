@@ -13,6 +13,7 @@ describe('Studio PWA privacy contract',()=>{
   expect(worker).toContain("const OFFLINE='/studio-offline.html'");
   expect(worker).toContain("credentials:'omit'");
   expect(worker).not.toContain('cache.put(');
+  expect(worker).toContain("url.pathname.startsWith('/seller/')");
   expect(read('studio-offline.html')).toContain('No payment, engineering job or delivery can run offline');
  });
 });

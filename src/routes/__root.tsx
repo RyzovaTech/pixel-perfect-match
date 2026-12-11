@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Link,
+  Outlet,
   createRootRouteWithContext,
   useRouter,
   HeadContent,
@@ -9,10 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
-import { StudioProvider } from "@/lib/studio/store";
 import { registerStudioPwa } from "@/lib/studio/pwa";
-import { StudioPwaProvider } from "@/components/studio/pwa-settings";
-import { StudioShell } from "@/components/studio/shell";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -86,12 +84,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Ryzova Studio" },
-      { name: "description", content: "Your idea. Our engineering." },
+      { name: "description", content: "Your business. Our engineering." },
       { name: "author", content: "Ryzova" },
       { name: "theme-color", content: "#101216" },
       { name: "referrer", content: "no-referrer" },
       { property: "og:title", content: "Ryzova Studio" },
-      { property: "og:description", content: "Your idea. Our engineering." },
+      { property: "og:description", content: "Your business. Our engineering." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -134,7 +132,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <StudioProvider><StudioPwaProvider><StudioShell /></StudioPwaProvider></StudioProvider>
+      <Outlet />
     </QueryClientProvider>
   );
 }

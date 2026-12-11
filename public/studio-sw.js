@@ -10,6 +10,6 @@ self.addEventListener('activate',event=>{
 self.addEventListener('fetch',event=>{
  const request=event.request;
  const url=new URL(request.url);
- if(request.method!=='GET'||url.origin!==self.location.origin||request.mode!=='navigate'||url.pathname.startsWith('/api/')||url.pathname.startsWith('/_server')||url.pathname.includes('/download')||url.pathname.includes('/preview'))return;
+ if(request.method!=='GET'||url.origin!==self.location.origin||request.mode!=='navigate'||(url.pathname==='/seller'||url.pathname.startsWith('/seller/'))||url.pathname.startsWith('/api/')||url.pathname.startsWith('/_server')||url.pathname.includes('/download')||url.pathname.includes('/preview'))return;
  event.respondWith(fetch(request).catch(async()=>{const cached=await caches.match(OFFLINE,{cacheName:CACHE});return cached||new Response('Studio is offline. Reconnect to continue.',{status:503,headers:{'Content-Type':'text/plain','Cache-Control':'no-store'}});}));
 });
