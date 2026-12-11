@@ -5,8 +5,10 @@ export function secureStudioResponse(request:Request,response:Response):Response
  headers.set('X-Content-Type-Options','nosniff');
  headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
  const path=new URL(request.url).pathname;
+ const privateSeller=path==='/seller'||path.startsWith('/seller/');
+ if(privateSeller)headers.set('X-Robots-Tag','noindex, nofollow, noarchive');
  const type=headers.get('Content-Type')??'';
- if(type.includes('text/html')||path.startsWith('/api/')||path.startsWith('/_server')||request.method!=='GET'){
+ if(privateSeller||type.includes('text/html')||path.startsWith('/api/')||path.startsWith('/_server')||request.method!=='GET'){
   headers.set('Cache-Control','private, no-store');
  }
  if(response.status===0 || response.status===101)return response;

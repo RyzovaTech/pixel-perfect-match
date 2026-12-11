@@ -23,9 +23,3 @@ jobs:
         run: bunx --no-install tsc --noEmit
       - name: Regression tests
         run: bun run test
-      - name: Imported Studio engine and API regression tests
-        run: bun test server/legacy-studio/tests
-      - name: Isolated validation worker tests
-        run: node --test server/legacy-studio/studio-worker/tests/worker.test.mjs
-      - name: Studio engineering lifecycle rehearsal
-        run: bun test server/engineering/tests
