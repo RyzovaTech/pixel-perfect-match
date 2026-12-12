@@ -38,7 +38,7 @@ function EngineeringVisual() {
           <path d="M122 99H176V160H214"/><path d="M306 160H349V95H401"/><path d="M122 321H180V260H214"/><path d="M306 260H349V321H401"/>
         </g>
         <g className="studio-traces studio-signal" strokeWidth="2.5" strokeLinecap="round">
-          <path d="M122 99H176V160H214"/><path d="M306 160H349V95H401"/><path d="M122 321H180V260H214"/><path d="M306 260H349V321H401"/>
+          <path pathLength={100} d="M122 99H176V160H214"/><path pathLength={100} d="M306 160H349V95H401"/><path pathLength={100} d="M122 321H180V260H214"/><path pathLength={100} d="M306 260H349V321H401"/>
         </g>
         <g className="studio-node">
           <rect x="32" y="65" width="90" height="68" rx="13"/><rect x="401" y="61" width="87" height="68" rx="13"/>
@@ -55,7 +55,7 @@ function EngineeringVisual() {
         </g>
         <g className="studio-points" fill="currentColor"><circle cx="176" cy="99" r="3"/><circle cx="349" cy="95" r="3"/><circle cx="180" cy="321" r="3"/><circle cx="349" cy="321" r="3"/></g>
       </svg>
-      <figcaption className="flex items-center justify-between gap-3 border-t border-border px-5 py-4 text-xs text-muted-foreground"><span>Concept → engineered solution</span><span className="text-brand-text">Illustrative workflow</span></figcaption>
+      <figcaption className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 text-xs text-muted-foreground"><span>Concept → engineered solution</span><span className="text-brand-text">Illustrative workflow</span><label className="studio-engineering-motion-control"><input type="checkbox" className="studio-engineering-pause studio-focus" /> Pause diagram animation</label></figcaption>
     </figure>
   );
 }
