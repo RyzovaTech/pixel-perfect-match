@@ -1,12 +1,12 @@
 # Studio 2.0 qualification and commercial launch gates
 
 ## Current candidate (not production)
-ST2.2: isolated database schema candidate, existing server-verified invitation metadata and optional current member-table check. No MFA flow or real login qualification yet.
-ST2.3: private server-rendered six-package selector, Business Website draft quote, bounded extras, recurring totals and gross retail margin. Remaining packages manual-quote until costed. Internal unit economics calculator and illustrative cost worksheet added; actual costs and rates remain unapproved.
-ST2.4/5: authenticated seller request submission and own order/invoice/milestone/change read paths, gated by STUDIO_BACKEND_ENABLED=true. Disposable SQL operator approval, receipt verification, invoice issue, reversal and handoff-recording candidates passed previous SQL CI. No live database activation or source transfer; trusted operator integration pending.
-ST2.6: 100 FAQ entries in 13 categories, eight sales templates and support email. Founder content approval and user acceptance remain pending.
-ST2.7: HQ source reviewed. Core inspection found no hq or studio tables, so no live ledger or API integration claimed. HQ companion PR #15 implements reviewed export import and revision-safe staging. No automatic synchronization, real operator API or live qualification yet.
-ST2.8: mocked Auth and REST tests; integrated qualification pending. Test on a disposable database, never production first.
+ST2.2: seller TOTP/AAL2, current-session/member guard and synthetic authorization regression passed; real enrollment/recovery/provider qualification pending.
+ST2.3: six-package selector, draft rates and bounded configuration; ST2.8D all priced-line economics evaluated using illustrative assumptions. Founder approval and measured evidence pending.
+ST2.4/5: scope requests, order/invoice/receipt/preview/QA gates and source manifest/download candidates. Synthetic end-to-end passed; real upload/scanning/storage pending.
+ST2.6: 100 Q&A, eight templates and server-side Academy search; content approval pending.
+ST2.7: HQ PR #15 private operator controls and reviewed receipt reconciliation with revision-safe save; matching synthetic ledger qualification passed. Live integration pending.
+ST2.8: synthetic database and mocked Auth/REST/storage-policy qualification passed before UI polish; actual browser, provider and bank qualification pending. Current-head CI must be checked separately.
 ST2.9: recruitment draft only. No posts, invitations or promises published.
 
 ## Launch checklist
