@@ -3,11 +3,13 @@ begin;
 insert into auth.users(id) values('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002'),('00000000-0000-4000-8000-000000000003');
 insert into studio.members(user_id,active) values('00000000-0000-4000-8000-000000000001',true),('00000000-0000-4000-8000-000000000002',true);
 insert into studio_ops.operators(user_id,active) values('00000000-0000-4000-8000-000000000003',true);
+insert into auth.sessions(id,user_id) values('00000000-0000-4000-8000-000000000041','00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000042','00000000-0000-4000-8000-000000000002');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
-select set_config('request.jwt.claims','{"is_anonymous":false}',true);
+select set_config('request.jwt.claims','{"is_anonymous":false,"aal":"aal2","session_id":"00000000-0000-4000-8000-000000000041"}',true);
 insert into studio.requests(client_ref,package_id,brief) values('A','business-website','A test website for a business');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"is_anonymous":false,"aal":"aal2","session_id":"00000000-0000-4000-8000-000000000042"}',true);
 insert into studio.requests(client_ref,package_id,brief) values('B','business-website','B test website for a business');
 do $$ begin
  if (select count(*) from studio.requests)<>1 or exists(select 1 from studio.requests where client_ref='A') then raise exception 'Cross-tenant read'; end if;
