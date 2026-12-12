@@ -1,0 +1,38 @@
+name: Studio disposable database qualification
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: studio_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d studio_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable_only
+      PGDATABASE: studio_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Disposable Postgres auth fixture and candidate schema
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/TEST-AUTH-FIXTURE.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/STUDIO-SCHEMA-CANDIDATE.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/STUDIO-OPERATIONS-CANDIDATE.sql
+      - name: Tenant, settlement and release gates
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/VERIFY-STUDIO-OPERATIONS.sql

@@ -2,7 +2,7 @@
 -- Explicitly expose studio only after review. No change to HQ or other products.
 begin;
 create schema studio;
-revoke all on schema studio from public,anon,authenticated;
+revoke all on schema studio from public,anon,authenticated,service_role;
 grant usage on schema studio to authenticated;
 
 create table studio.members (
@@ -104,7 +104,7 @@ create view studio.invoice_settlement with (security_invoker=true) as
  from studio.invoices i left join studio.receipts r on r.invoice_id=i.id
  group by i.id,i.order_id,i.seller_id,i.milestone,i.amount_cents;
 -- View intentionally internal: receipt rows never exposed to seller.
-revoke all on studio.invoice_settlement from public,anon,authenticated;
+revoke all on studio.invoice_settlement from public,anon,authenticated,service_role;
 
 alter table studio.members enable row level security;
 alter table studio.catalogue enable row level security;
@@ -115,7 +115,7 @@ alter table studio.receipts enable row level security;
 alter table studio.changes enable row level security;
 alter table studio.milestones enable row level security;
 alter table studio.deliveries enable row level security;
-revoke all on all tables in schema studio from public,anon,authenticated;
+revoke all on all tables in schema studio from public,anon,authenticated,service_role;
 grant select on studio.members,studio.catalogue,studio.requests,studio.orders,studio.invoices,studio.changes,studio.milestones to authenticated;
 grant insert(client_ref,package_id,brief,extra_pages,authentication,database_module,extra_revisions,hosting,maintenance) on studio.requests to authenticated;
 grant insert(order_id,description) on studio.changes to authenticated;
