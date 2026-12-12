@@ -1,4 +1,6 @@
 import { BUSINESS_WEBSITE, DRAFT_ADDONS, DRAFT_RECURRING } from "./wholesale";
+import { parseConfiguration, PACKAGES } from "./configuration";
+import { ACADEMY } from "./academy";
 
 export type SellerConfig = Readonly<{ origin: string; supabaseUrl: string; publishableKey: string }>;
 const COOKIE = "__Host-studio-seller";
@@ -45,8 +47,21 @@ function login(message = "", status = 200, extra: Record<string,string> = {}) {
 }
 function money(cents: number) { return new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents/100); }
 function dashboard() {
-  return page("Private seller workspace", `<h1>Your business workspace</h1><p class="note">Private preview · illustrative wholesale rates only. No order, invoice or payment can be created yet.</p><form action="/seller/logout" method="post"><button>Sign out</button></form><h2>Wholesale catalogue</h2><div class="grid"><section class="card"><h2>${BUSINESS_WEBSITE.name}</h2><p class="price">${money(BUSINESS_WEBSITE.baseCents)}</p><ul>${BUSINESS_WEBSITE.included.map(v=>`<li>${v}</li>`).join("")}</ul></section><section class="card"><h2>Optional add-ons</h2><ul>${Object.values(DRAFT_ADDONS).map(v=>`<li>${v.name}: ${money(v.cents)}</li>`).join("")}${Object.values(DRAFT_RECURRING).map(v=>`<li>${v.name}: ${money(v.cents)}/month</li>`).join("")}</ul><p>Paid external services are separate. All scopes and rates require final approval.</p></section></div><h2>Operations</h2><div class="grid"><section class="card"><h2>Orders & payments</h2><p>Not enabled. No live order data is connected.</p></section><section class="card"><h2>Projects & deliveries</h2><p>Not enabled. Full verified settlement and QA are required for handoff.</p></section><section class="card"><h2>Seller academy</h2><p>You own your customer, brand and retail price. Ryzova provides agreed engineering and does not solicit your customers. Never promise unapproved features or deadlines.</p></section><section class="card"><h2>Support</h2><p>Ask about scope, technical questions or delivery.</p><a href="mailto:support@ryzova.com">Email Ryzova</a></section></div>`);
+  return page("Private seller workspace", `<h1>Your business workspace</h1><p class="note">Private preview · illustrative wholesale rates only. No order, invoice or payment can be created yet.</p><form action="/seller/logout" method="post"><button>Sign out</button></form><nav aria-label="Workspace"><p><a href="/seller/configure">Configure a package</a> · <a href="/seller/academy">Seller Academy</a></p></nav><h2>Wholesale catalogue</h2><div class="grid"><section class="card"><h2>${BUSINESS_WEBSITE.name}</h2><p class="price">${money(BUSINESS_WEBSITE.baseCents)}</p><ul>${BUSINESS_WEBSITE.included.map(v=>`<li>${v}</li>`).join("")}</ul></section><section class="card"><h2>Optional add-ons</h2><ul>${Object.values(DRAFT_ADDONS).map(v=>`<li>${v.name}: ${money(v.cents)}</li>`).join("")}${Object.values(DRAFT_RECURRING).map(v=>`<li>${v.name}: ${money(v.cents)}/month</li>`).join("")}</ul><p>Paid external services are separate. All scopes and rates require final approval.</p></section></div><h2>Operations</h2><div class="grid"><section class="card"><h2>Orders & payments</h2><p>Not enabled. No live order data is connected.</p></section><section class="card"><h2>Projects & deliveries</h2><p>Not enabled. Full verified settlement and QA are required for handoff.</p></section><section class="card"><h2>Seller academy</h2><p>You own your customer, brand and retail price. Ryzova provides agreed engineering and does not solicit your customers. Never promise unapproved features or deadlines.</p></section><section class="card"><h2>Support</h2><p>Ask about scope, technical questions or delivery.</p><a href="mailto:support@ryzova.com">Email Ryzova</a></section></div>`);
 }
+function escapeText(value: string) { return value.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] ?? "")); }
+function configure(fields?: URLSearchParams, error = false) {
+ const v = fields ? parseConfiguration(fields) : null;
+ const selected = v?.packageId ?? "business-website";
+ const n = (key: keyof typeof DRAFT_ADDONS) => v?.addons[key] ?? 0;
+ const checkbox=(key: string, label:string, checked:boolean)=>`<label><input style="width:auto" type="checkbox" name="${key}" value="1"${checked?" checked":""}> ${label}</label>`;
+ const quote = v?.estimate;
+ return page("Configure package", `<p><a href="/seller">Back to workspace</a></p><h1>Configure your wholesale package</h1><p class="note">Draft estimate only. No payment or order is created. All rates and delivery scope require approval.</p>${error?'<p role="alert">Check the package and input values.</p>':""}<div class="grid"><section class="card"><form action="/seller/configure" method="post"><label for="package">Package</label><select id="package" name="package" style="width:100%;padding:12px">${Object.entries(PACKAGES).map(([id,label])=>`<option value="${id}"${id===selected?" selected":""}>${label}</option>`).join("")}</select><p>Only Business Website has provisional rates; other packages require manual quotation.</p><label for="extraPage">Additional standard pages (0–10)</label><input id="extraPage" name="extraPage" type="number" min="0" max="10" value="${n("extraPage")}">${checkbox("authentication","Authentication (+$100)",!!n("authentication"))}${checkbox("database","Basic database/dashboard (+$50)",!!n("database"))}<label for="minorRevision">Additional minor revisions ($10 each)</label><input id="minorRevision" name="minorRevision" type="number" min="0" max="10" value="${n("minorRevision")}">${checkbox("hosting","Managed hosting ($40/month)",!!v?.recurring.includes("hosting"))}${checkbox("maintenance","Maintenance ($50/month)",!!v?.recurring.includes("maintenance"))}<label for="retail">Your retail price (USD, optional)</label><input id="retail" name="retail" type="number" min="0" step=".01" max="9999999.99" value="${v?.retailCents==null?"":(v.retailCents/100).toFixed(2)}"><p><button>Calculate estimate</button></p></form></section><section class="card"><h2>Estimate</h2>${quote?`<ul>${quote.oneTimeLines.map(l=>`<li>${escapeText(l.label)} × ${l.quantity}: ${money(l.cents)}</li>`).join("")}</ul><p>One-time total</p><p class="price">${money(quote.totalCents)}</p><p>Proposed advance: ${money(quote.advanceCents)}</p><p>Proposed balance: ${money(quote.finalCents)}</p><p>Recurring: ${money(quote.monthlyCents)}/month</p>${v?.marginCents==null?"":`<p>Gross retail margin: ${money(v.marginCents)} before expenses</p>`}`:v?"<p>Request a custom quotation through support. No automatic fixed price is available.</p>":"<p>Select a package and calculate your estimate.</p>"}<p>Paid third-party services are separate. Minor revisions exclude new features; agreed-scope defects are not paid changes.</p></section></div>`);
+}
+function academy() {
+ return page("Seller Academy", `<p><a href="/seller">Back to workspace</a></p><h1>Seller Academy</h1><p>Use these approved draft guidance notes during discovery. Confirm all scope, terms and delivery dates with Ryzova before promising them.</p>${ACADEMY.map(topic=>`<section class="card"><h2>${escapeText(topic.title)}</h2>${topic.entries.map(entry=>`<details><summary>${escapeText(entry.q)}</summary><p>${escapeText(entry.a)}</p></details>`).join("")}</section>`).join("")}<p><a href="mailto:support@ryzova.com">Ask Ryzova a technical question</a></p>`);
+}
+
 const clearCookie = `${COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict`;
 function sessionCookie(token: string, expiresIn: number) {
   return `${COOKIE}=${token}; Path=/; Max-Age=${Math.min(3600, Math.floor(expiresIn))}; Secure; HttpOnly; SameSite=Strict`;
@@ -95,8 +110,18 @@ export async function handleSellerRequest(request: Request, config: SellerConfig
   if (url.pathname !== "/seller" && !url.pathname.startsWith("/seller/")) return null;
   if (!config || url.origin !== config.origin) return unavailable();
   const path = url.pathname;
-  if (path !== "/seller" && path !== "/seller/login" && path !== "/seller/logout") return unavailable();
+  if (path !== "/seller" && path !== "/seller/login" && path !== "/seller/logout" && path !== "/seller/configure" && path !== "/seller/academy") return unavailable();
   try {
+    if (path === "/seller/configure" || path === "/seller/academy") {
+      const token = sessionToken(request);
+      if (!token || !(await verifyUser(config, token, fetcher))) return login("Access unavailable. Please sign in again.",401,{"Set-Cookie":clearCookie});
+      if (request.method === "GET") return path === "/seller/configure" ? configure() : academy();
+      if (path !== "/seller/configure" || request.method !== "POST") return page("Method not allowed","<h1>Method not allowed</h1>",405);
+      if (request.headers.get("Origin") !== config.origin) return page("Access denied","<h1>Access denied</h1>",403);
+      const fields = await form(request);
+      if (!fields) return configure(undefined,true);
+      try { return configure(fields); } catch { return configure(undefined,true); }
+    }
     if (request.method === "GET" && path === "/seller") {
       const token = sessionToken(request);
       if (!token) return login();

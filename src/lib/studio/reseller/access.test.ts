@@ -72,3 +72,17 @@ describe("private seller boundary", () => {
     expect(await body(r)).not.toContain("$250");
   });
 });
+
+describe("private configurator and academy",()=>{
+ it("keeps all new pages behind Auth",async()=>{
+  for(const path of ["/seller/configure","/seller/academy"]){
+   const denied=await handleSellerRequest(req(path),config,fakeAuth());
+   expect(denied?.status).toBe(401);
+  }
+ });
+ it("calculates only after verified identity and same-origin POST",async()=>{
+  const input={method:"POST",headers:{Origin:origin,Cookie:"__Host-studio-seller="+token,"Content-Type":"application/x-www-form-urlencoded"},body:"package=business-website&authentication=1&retail=600"};
+  const r=await handleSellerRequest(req("/seller/configure",input),config,fakeAuth());
+  expect(r?.status).toBe(200);expect(await body(r)).toContain("$350.00");
+ });
+});
