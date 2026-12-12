@@ -1,8 +1,9 @@
 import { BUSINESS_WEBSITE, DRAFT_ADDONS, DRAFT_RECURRING } from "./wholesale";
-import { parseConfiguration, PACKAGES } from "./configuration";
+import { parseConfiguration, requestPayload, PACKAGES } from "./configuration";
+import { studioRead, studioInsert, type StudioTable } from "./data.server";
 import { ACADEMY } from "./academy";
 
-export type SellerConfig = Readonly<{ origin: string; supabaseUrl: string; publishableKey: string }>;
+export type SellerConfig = Readonly<{ origin: string; supabaseUrl: string; publishableKey: string; backendEnabled?: boolean }>;
 const COOKIE = "__Host-studio-seller";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
@@ -24,7 +25,7 @@ export function sellerConfig(runtime: unknown): SellerConfig | null {
   try {
     const parsed = new URL(origin);
     if (parsed.protocol !== "https:" || parsed.origin !== origin) return null;
-    return { origin, supabaseUrl: url, publishableKey: key };
+    return { origin, supabaseUrl: url, publishableKey: key, ...(value("STUDIO_BACKEND_ENABLED") === "true" ? {backendEnabled:true} : {}) };
   } catch { return null; }
 }
 
@@ -46,8 +47,8 @@ function login(message = "", status = 200, extra: Record<string,string> = {}) {
   return page("Seller access", `<h1>Seller access</h1><p>Invitation-only access for approved Ryzova Studio resellers.</p>${message ? `<p role="alert" class="note">${message}</p>` : ""}<form class="login" action="/seller/login" method="post"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024"><button>Sign in</button></form><p>Need access or assistance? <a href="mailto:support@ryzova.com">Contact Ryzova</a>.</p>`, status, extra);
 }
 function money(cents: number) { return new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents/100); }
-function dashboard() {
-  return page("Private seller workspace", `<h1>Your business workspace</h1><p class="note">Private preview · illustrative wholesale rates only. No order, invoice or payment can be created yet.</p><form action="/seller/logout" method="post"><button>Sign out</button></form><nav aria-label="Workspace"><p><a href="/seller/configure">Configure a package</a> · <a href="/seller/academy">Seller Academy</a></p></nav><h2>Wholesale catalogue</h2><div class="grid"><section class="card"><h2>${BUSINESS_WEBSITE.name}</h2><p class="price">${money(BUSINESS_WEBSITE.baseCents)}</p><ul>${BUSINESS_WEBSITE.included.map(v=>`<li>${v}</li>`).join("")}</ul></section><section class="card"><h2>Optional add-ons</h2><ul>${Object.values(DRAFT_ADDONS).map(v=>`<li>${v.name}: ${money(v.cents)}</li>`).join("")}${Object.values(DRAFT_RECURRING).map(v=>`<li>${v.name}: ${money(v.cents)}/month</li>`).join("")}</ul><p>Paid external services are separate. All scopes and rates require final approval.</p></section></div><h2>Operations</h2><div class="grid"><section class="card"><h2>Orders & payments</h2><p>Not enabled. No live order data is connected.</p></section><section class="card"><h2>Projects & deliveries</h2><p>Not enabled. Full verified settlement and QA are required for handoff.</p></section><section class="card"><h2>Seller academy</h2><p>You own your customer, brand and retail price. Ryzova provides agreed engineering and does not solicit your customers. Never promise unapproved features or deadlines.</p></section><section class="card"><h2>Support</h2><p>Ask about scope, technical questions or delivery.</p><a href="mailto:support@ryzova.com">Email Ryzova</a></section></div>`);
+function dashboard(backendEnabled = false) {
+  return page("Private seller workspace", `<h1>Your business workspace</h1><p class="note">Private preview · illustrative wholesale rates only. ${backendEnabled?"Scope requests can be submitted; no checkout or automated payment is enabled.":"No order, invoice or payment can be created yet."}</p><form action="/seller/logout" method="post"><button>Sign out</button></form><nav aria-label="Workspace"><p><a href="/seller/configure">Configure a package</a> · <a href="/seller/academy">Seller Academy</a> · <a href="/seller/orders">Orders &amp; project tracking</a></p></nav><h2>Wholesale catalogue</h2><div class="grid"><section class="card"><h2>${BUSINESS_WEBSITE.name}</h2><p class="price">${money(BUSINESS_WEBSITE.baseCents)}</p><ul>${BUSINESS_WEBSITE.included.map(v=>`<li>${v}</li>`).join("")}</ul></section><section class="card"><h2>Optional add-ons</h2><ul>${Object.values(DRAFT_ADDONS).map(v=>`<li>${v.name}: ${money(v.cents)}</li>`).join("")}${Object.values(DRAFT_RECURRING).map(v=>`<li>${v.name}: ${money(v.cents)}/month</li>`).join("")}</ul><p>Paid external services are separate. All scopes and rates require final approval.</p></section></div><h2>Operations</h2><div class="grid"><section class="card"><h2>Orders & payments</h2><p>${backendEnabled?"View your requests, approved orders and invoices in the orders workspace.":"Not enabled. No live order data is connected."}</p></section><section class="card"><h2>Projects & deliveries</h2><p>Full verified settlement and QA are required for handoff. Automated source delivery is not enabled.</p></section><section class="card"><h2>Seller academy</h2><p>You own your customer, brand and retail price. Ryzova provides agreed engineering and does not solicit your customers. Never promise unapproved features or deadlines.</p></section><section class="card"><h2>Support</h2><p>Ask about scope, technical questions or delivery.</p><a href="mailto:support@ryzova.com">Email Ryzova</a></section></div>`);
 }
 function escapeText(value: string) { return value.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] ?? "")); }
 function configure(fields?: URLSearchParams, error = false) {
@@ -60,6 +61,14 @@ function configure(fields?: URLSearchParams, error = false) {
 }
 function academy() {
  return page("Seller Academy", `<p><a href="/seller">Back to workspace</a></p><h1>Seller Academy</h1><p>Use these approved draft guidance notes during discovery. Confirm all scope, terms and delivery dates with Ryzova before promising them.</p>${ACADEMY.map(topic=>`<section class="card"><h2>${escapeText(topic.title)}</h2>${topic.entries.map(entry=>`<details><summary>${escapeText(entry.q)}</summary><p>${escapeText(entry.a)}</p></details>`).join("")}</section>`).join("")}<p><a href="mailto:support@ryzova.com">Ask Ryzova a technical question</a></p>`);
+}
+
+async function orders(config: SellerConfig, token: string, fetcher: typeof fetch, notice = "") {
+ if (!config.backendEnabled) return page("Orders","<p><a href='/seller'>Back to workspace</a></p><h1>Orders</h1><p>Backend is not enabled. No request can be recorded.</p>",503);
+ const names: StudioTable[] = ["requests","orders","invoices","milestones","changes"];
+ const [requests=[],approved=[],invoices=[],milestones=[],changes=[]]=await Promise.all(names.map(name=>studioRead(config,token,name,fetcher)));
+ const render=(title:string,rows:Record<string,unknown>[],keys:string[])=>`<section class="card"><h2>${title}</h2>${rows.length?rows.map(row=>`<dl>${keys.map(k=>`<dt>${escapeText(k.replaceAll("_"," "))}</dt><dd>${escapeText(k.endsWith("_cents")&&typeof row[k]==="number"?money(row[k] as number):String(row[k]??""))}</dd>`).join("")}</dl><hr>`).join(""):"<p>No records.</p>"}</section>`;
+ return page("Orders",`<p><a href="/seller">Back to workspace</a></p><h1>Orders & project tracking</h1><p class="note">Scope requests are not payable orders. Invoices are issued only by Ryzova after approval. Do not include customer credentials or unnecessary personal information.</p>${notice?`<p role="status">${escapeText(notice)}</p>`:""}<section class="card"><h2>Submit a scope request</h2><form method="post" action="/seller/orders"><label for="reference">Your internal project reference (not customer contact)</label><input id="reference" name="reference" maxlength="100" required><label for="package">Package</label><select id="package" name="package">${Object.entries(PACKAGES).map(([id,label])=>`<option value="${id}">${label}</option>`).join("")}</select><label for="brief">Requirements (20–2000 characters)</label><textarea id="brief" name="brief" minlength="20" maxlength="2000" required style="width:100%;min-height:120px"></textarea><label>Additional pages<input name="extraPage" type="number" min="0" max="10" value="0"></label><label><input style="width:auto" name="authentication" type="checkbox" value="1"> Authentication</label><label><input style="width:auto" name="database" type="checkbox" value="1"> Database module</label><label>Extra revision rounds<input name="minorRevision" type="number" min="0" max="10" value="0"></label><label><input style="width:auto" name="hosting" type="checkbox" value="1"> Hosting</label><label><input style="width:auto" name="maintenance" type="checkbox" value="1"> Maintenance</label><p><button>Submit scope request</button></p></form></section><div class="grid">${render("Scope requests",requests,["client_ref","package_id","created_at"])}${render("Approved orders",approved,["id","status","total_cents","advance_cents","monthly_cents","hold","qa_passed"])}${render("Invoices",invoices,["id","order_id","milestone","amount_cents","currency","issued_at"])}${render("Project milestones",milestones,["order_id","label","completed_at"])}${render("Change requests",changes,["order_id","description","status"])}</div><section class="card"><h2>Request a scope change</h2><form method="post" action="/seller/changes"><label for="order">Order ID</label><input id="order" name="order" required maxlength="36"><label for="description">Change description</label><textarea id="description" name="description" minlength="10" maxlength="2000" required style="width:100%;min-height:100px"></textarea><p><button>Submit for review</button></p></form><p>New work requires a separate approved quotation. No automatic charge is created.</p></section>`);
 }
 
 const clearCookie = `${COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict`;
@@ -79,10 +88,13 @@ async function verifyUser(config: SellerConfig, token: string, fetcher: typeof f
   const meta = asRecord(user?.["app_metadata"]);
   // Reject MFA-enrolled accounts until a qualified MFA challenge flow is implemented.
   const factors = user?.["factors"];
-  return typeof user?.["id"] === "string" && UUID.test(user["id"]) &&
+  const authorized = typeof user?.["id"] === "string" && UUID.test(user["id"]) &&
     user["is_anonymous"] === false && user["role"] === "authenticated" &&
     meta?.["studio_reseller"] === "active" &&
     (factors === undefined || (Array.isArray(factors) && factors.length === 0));
+  if (!authorized || !config.backendEnabled) return authorized;
+  const rows=await studioRead(config,token,"members",fetcher);
+  return rows.length===1 && rows[0]?.["user_id"]===user?.["id"];
 }
 async function form(request: Request) {
   if (!(request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/x-www-form-urlencoded")) return null;
@@ -110,8 +122,30 @@ export async function handleSellerRequest(request: Request, config: SellerConfig
   if (url.pathname !== "/seller" && !url.pathname.startsWith("/seller/")) return null;
   if (!config || url.origin !== config.origin) return unavailable();
   const path = url.pathname;
-  if (path !== "/seller" && path !== "/seller/login" && path !== "/seller/logout" && path !== "/seller/configure" && path !== "/seller/academy") return unavailable();
+  if (path !== "/seller" && path !== "/seller/login" && path !== "/seller/logout" && path !== "/seller/configure" && path !== "/seller/academy" && path !== "/seller/orders" && path !== "/seller/changes") return unavailable();
   try {
+    if (path === "/seller/orders" || path === "/seller/changes") {
+      const token = sessionToken(request);
+      if (!token || !(await verifyUser(config,token,fetcher))) return login("Access unavailable. Please sign in again.",401,{"Set-Cookie":clearCookie});
+      if (!config.backendEnabled) return page("Orders","<h1>Orders unavailable</h1><p>Backend is not enabled.</p>",503);
+      if (request.method==="GET" && path==="/seller/orders") return orders(config,token,fetcher);
+      if (request.method!=="POST") return page("Method not allowed","<h1>Method not allowed</h1>",405);
+      if (request.headers.get("Origin")!==config.origin) return page("Access denied","<h1>Access denied</h1>",403);
+      const fields=await form(request);
+      if (!fields) return page("Invalid request","<h1>Invalid request</h1>",400);
+      let data: Record<string,unknown>;
+      try {
+        if(path==="/seller/orders") data=requestPayload(fields);
+        else {
+          const order=fields.get("order")??"", description=(fields.get("description")??"").trim();
+          if(!UUID.test(order)||description.length<10||description.length>2000||[...fields.keys()].some(k=>!["order","description"].includes(k)||fields.getAll(k).length!==1)) throw new Error("invalid change");
+          data={order_id:order,description};
+        }
+      } catch { return page("Invalid request","<h1>Invalid request</h1><p>Review your scope and input values.</p>",400); }
+      const inserted=await studioInsert(config,token,path==="/seller/orders"?"requests":"changes",data,fetcher);
+      if(!inserted) return page("Request not recorded","<h1>Request not recorded</h1><p>Check your reference or contact support.</p>",409);
+      return new Response(null,{status:303,headers:{...baseHeaders,Location:"/seller/orders"}});
+    }
     if (path === "/seller/configure" || path === "/seller/academy") {
       const token = sessionToken(request);
       if (!token || !(await verifyUser(config, token, fetcher))) return login("Access unavailable. Please sign in again.",401,{"Set-Cookie":clearCookie});
@@ -125,7 +159,7 @@ export async function handleSellerRequest(request: Request, config: SellerConfig
     if (request.method === "GET" && path === "/seller") {
       const token = sessionToken(request);
       if (!token) return login();
-      return await verifyUser(config, token, fetcher) ? dashboard() : login("Access unavailable. Please sign in again.", 401, {"Set-Cookie":clearCookie});
+      return await verifyUser(config, token, fetcher) ? dashboard(config.backendEnabled) : login("Access unavailable. Please sign in again.", 401, {"Set-Cookie":clearCookie});
     }
     if (request.method !== "POST" || path === "/seller") return page("Method not allowed", "<h1>Method not allowed</h1>", 405, {Allow:path === "/seller" ? "GET" : "POST"});
     if (request.headers.get("Origin") !== config.origin) return page("Access denied", "<h1>Access denied</h1>", 403);
