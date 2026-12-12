@@ -114,7 +114,7 @@ from studio_ops.hq_receipt_events;
 -- Publish only while funded development remains open; serialize revision creation
 -- and QA completion on the same order lock.
 create function studio_ops.publish_preview(p_actor uuid,p_order uuid,p_digest text,p_summary text) returns uuid
- language plpgsql security invoker set search_path='' as $
+ language plpgsql security invoker set search_path='' as $studio$
 declare o studio.orders%rowtype; next_revision integer; pid uuid;
 begin
  perform studio_ops.require_operator(p_actor);
@@ -128,10 +128,10 @@ begin
  values(o.id,o.seller_id,next_revision,p_digest,trim(p_summary)) returning id into pid;
  insert into studio_ops.events(order_id,actor,kind,detail) values(o.id,p_actor,'preview-published',jsonb_build_object('preview_id',pid,'revision',next_revision));
  return pid;
-end $;
+end $studio$;
 revoke all on function studio_ops.publish_preview(uuid,uuid,text,text) from public,anon,authenticated,service_role;
 create or replace function studio_ops.submit_qa(p_actor uuid,p_order uuid,p_evidence text) returns void
- language plpgsql security invoker set search_path='' as $
+ language plpgsql security invoker set search_path='' as $studio$
 declare o studio.orders%rowtype; p studio.preview_reviews%rowtype;
 begin
  perform studio_ops.require_operator(p_actor);
@@ -148,7 +148,7 @@ begin
   insert into studio.invoices(order_id,seller_id,milestone,amount_cents) values(o.id,o.seller_id,'final',o.total_cents-o.advance_cents);
   update studio.orders set qa_passed=true,status='awaiting-final' where id=o.id;
  end if;
-end $;
+end $studio$;
 revoke all on function studio_ops.submit_qa(uuid,uuid,text) from public,anon,authenticated,service_role;
 
 commit;
