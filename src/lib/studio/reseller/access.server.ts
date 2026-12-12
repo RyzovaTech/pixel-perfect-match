@@ -5,13 +5,16 @@ import {escapeText,sellerNav,describeOrder,packageLabel,findAcademy,scopePrefill
 import {fetchSourceArchive,validManifest} from "./delivery.server";
 import {assurance,authSession,sellerIdentity,challengeSeller,logoutSeller} from "./mfa.server";
 
-export type SellerConfig = Readonly<{ origin: string; supabaseUrl: string; publishableKey: string; backendEnabled?: boolean; deliveryEnabled?: boolean }>;
+export type SellerConfig = Readonly<{ origin: string; supabaseUrl: string; publishableKey: string; backendEnabled?: boolean; deliveryEnabled?: boolean; captchaSiteKey?: string }>;
 const COOKIE = "__Host-studio-seller";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const MAX_BODY = 4096;
 const CORE = "https://tzdoixizwhsuodkfwpim.supabase.co";
 const ACCOUNT_PORTAL = "https://account.ryzova.com/";
+const PRODUCTION_ORIGIN = "https://studio.ryzova.com";
+const CAPTCHA_ORIGIN = "https://challenges.cloudflare.com";
+const SITE_KEY = /^[A-Za-z0-9_-]{10,100}$/;
 const asRecord = (v: unknown): Record<string, unknown> | null => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
 
 export function sellerConfig(runtime: unknown): SellerConfig | null {
@@ -28,7 +31,13 @@ export function sellerConfig(runtime: unknown): SellerConfig | null {
   try {
     const parsed = new URL(origin);
     if (parsed.protocol !== "https:" || parsed.origin !== origin) return null;
-    return { origin, supabaseUrl: url, publishableKey: key, ...(value("STUDIO_BACKEND_ENABLED") === "true" ? {backendEnabled:true,...(value("STUDIO_DELIVERY_ENABLED")==="true"?{deliveryEnabled:true}:{})} : {}) };
+    const backend = value("STUDIO_BACKEND_ENABLED") === "true";
+    const captchaSiteKey = value("STUDIO_TURNSTILE_SITE_KEY");
+    const production = origin === PRODUCTION_ORIGIN || value("VERCEL_ENV") === "production";
+    // No metadata-only or CAPTCHA-free production seller mode.
+    if (production && (origin !== PRODUCTION_ORIGIN || !backend || !SITE_KEY.test(captchaSiteKey))) return null;
+    if (captchaSiteKey && !SITE_KEY.test(captchaSiteKey)) return null;
+    return { origin, supabaseUrl: url, publishableKey: key, ...(backend ? {backendEnabled:true,...(value("STUDIO_DELIVERY_ENABLED")==="true"?{deliveryEnabled:true}:{})} : {}), ...(captchaSiteKey ? {captchaSiteKey} : {}) };
   } catch { return null; }
 }
 
@@ -47,8 +56,10 @@ function page(title: string, body: string, status = 200, extra: Record<string, s
   </style></head><body><a class="skip-link" href="#main-content">Skip to content</a><main id="main-content" tabindex="-1"><header><strong>RYZOVA STUDIO</strong><a href="/">Public website</a></header>${body}<footer>Rise over Horizon.</footer></main></body></html>`, { status, headers: { ...baseHeaders, ...extra } });
 }
 function unavailable() { return page("Not found", "<h1>Page not found</h1><p>This workspace is unavailable.</p>", 404); }
-function login(message = "", status = 200, extra: Record<string,string> = {}) {
-  return page("Seller access", `<h1>Seller access</h1><p>Sign in with your existing Ryzova Account. Studio access is invitation-only and requires separate reseller approval and authenticator verification.</p>${message ? `<p role="alert" class="note">${message}</p>` : ""}<form class="login" action="/seller/login" method="post"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024"><button>Sign in</button></form><p><a href="${ACCOUNT_PORTAL}" rel="noreferrer">Create or manage your Ryzova Account / reset your password</a>. Return here to sign in after account management. Creating an account does not grant Studio access.</p><p>Need reseller approval or authenticator assistance? <a href="mailto:support@ryzova.com">Contact Ryzova</a>.</p>`, status, extra);
+function loginPage(message = "", status = 200, extra: Record<string,string> = {}, captchaSiteKey?: string) {
+  const captcha = captchaSiteKey && SITE_KEY.test(captchaSiteKey) ? `<p>Complete the security check before signing in.</p><div class="cf-turnstile" data-sitekey="${captchaSiteKey}" data-theme="dark"></div><script src="${CAPTCHA_ORIGIN}/turnstile/v0/api.js" async defer></script><noscript><p>JavaScript is required for the sign-in security check.</p></noscript>` : "";
+  const headers = captcha ? {...extra,"Content-Security-Policy":baseHeaders["Content-Security-Policy"]+`; script-src ${CAPTCHA_ORIGIN}; frame-src ${CAPTCHA_ORIGIN}`} : extra;
+  return page("Seller access", `<h1>Seller access</h1><p>Sign in with your existing Ryzova Account. Studio access is invitation-only and requires separate reseller approval and authenticator verification.</p>${message ? `<p role="alert" class="note">${message}</p>` : ""}<form class="login" action="/seller/login" method="post"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024">${captcha}<button>Sign in</button></form><p><a href="${ACCOUNT_PORTAL}" rel="noreferrer">Create or manage your Ryzova Account / reset your password</a>. Return here to sign in after account management. Creating an account does not grant Studio access.</p><p>Need reseller approval or authenticator assistance? <a href="mailto:support@ryzova.com">Contact Ryzova</a>.</p>`, status, headers);
 }
 function money(cents: number) { return new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents/100); }
 function dashboard(backendEnabled = false,deliveryEnabled = false) {
@@ -119,7 +130,7 @@ function mfaPage(factors:string[],token:string,expires:number){
  r.headers.append("Set-Cookie",MFA_COOKIE+"="+token+"; Path=/; Max-Age="+Math.min(300,Math.floor(expires))+"; Secure; HttpOnly; SameSite=Strict");
  return r;
 }
-async function form(request: Request) {
+async function form(request: Request, maxBody = MAX_BODY) {
   if (!(request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/x-www-form-urlencoded")) return null;
   if (!request.body) return null;
   const reader = request.body.getReader();
@@ -130,7 +141,7 @@ async function form(request: Request) {
       const {value, done} = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BODY) { await reader.cancel(); return null; }
+      if (size > maxBody) { await reader.cancel(); return null; }
       raw += decoder.decode(value, {stream:true});
     }
     raw += decoder.decode();
@@ -145,6 +156,7 @@ export async function handleSellerRequest(request: Request, config: SellerConfig
   if (url.pathname !== "/seller" && !url.pathname.startsWith("/seller/")) return null;
   if (!config || url.origin !== config.origin) return unavailable();
   const path = url.pathname;
+  const login = (message = "", status = 200, extra: Record<string,string> = {}) => loginPage(message,status,extra,config.captchaSiteKey);
   if (path !== "/seller" && path !== "/seller/login" && path !== "/seller/logout" && path !== "/seller/configure" && path !== "/seller/academy" && path !== "/seller/orders" && path !== "/seller/changes" && path !== "/seller/delivery" && path !== "/seller/delivery/download" && path !== "/seller/mfa") return unavailable();
   try {
     if(path==="/seller/delivery"||path==="/seller/delivery/download"){
@@ -219,12 +231,14 @@ export async function handleSellerRequest(request: Request, config: SellerConfig
       if(!session||!(await verifyUser(config,session.token,fetcher)))return login("Verification failed. Sign in again.",401,{"Set-Cookie":clearMfa});
       const r=redirect(sessionCookie(session.token,session.expires));r.headers.append("Set-Cookie",clearMfa);return r;
     }
-    const fields = await form(request);
+    const fields = await form(request,8192);
     const email = fields?.get("email")?.trim() ?? "", password = fields?.get("password") ?? "";
-    if (!fields || fields.getAll("email").length !== 1 || fields.getAll("password").length !== 1 || !email || email.length > 254 || !password || password.length > 1024) return login("Invalid sign-in details.", 400);
+    const captchaToken=fields?.get("cf-turnstile-response")??"";
+    if (!fields || fields.getAll("email").length !== 1 || fields.getAll("password").length !== 1 || !email || email.length > 254 || !password || password.length > 1024 || [...fields.keys()].some(k=>!["email","password","cf-turnstile-response"].includes(k))) return login("Invalid sign-in details.", 400);
+    if (fields.getAll("cf-turnstile-response").length>1 || captchaToken.length>2048 || /\s/.test(captchaToken) || (config.captchaSiteKey && !captchaToken)) return login("Complete a new security check before signing in.",400);
     const response = await fetcher(config.supabaseUrl+"/auth/v1/token?grant_type=password", {
       method:"POST", headers:{apikey:config.publishableKey, "Content-Type":"application/json"},
-      body:JSON.stringify({email,password}), cache:"no-store", redirect:"error", signal:AbortSignal.timeout(8000),
+      body:JSON.stringify({email,password,...(captchaToken ? {gotrue_meta_security:{captcha_token:captchaToken}} : {})}), cache:"no-store", redirect:"error", signal:AbortSignal.timeout(8000),
     });
     if (!response.ok) return login("Sign-in unavailable. Check your details or contact support.", response.status === 429 ? 429 : 401);
     const session=authSession(await response.json());

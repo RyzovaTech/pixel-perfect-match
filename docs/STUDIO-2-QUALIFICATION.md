@@ -11,6 +11,8 @@ ST2.9: draft recruitment kit, selection and onboarding runbook, agreement outlin
 
 ACT.1: central Ryzova Account identity contract and fixed account management links; same Core Auth project confirmed from both repository sources. Separate Studio session and seller authorization retained. See STUDIO-ACT-1-ACCOUNT-INTEGRATION.md.
 
+ACT.2A: candidate production membership/CAPTCHA config gate and login-only CAPTCHA integration; extended synthetic authorization and revocation tests. Real provider enrollment, recovery and abuse qualification remain mandatory. See STUDIO-ACT-2A-AUTH-QUALIFICATION.md.
+
 ## Launch checklist
 - Review all price scopes, labor/vendor costs, capacity, margins and payment provider eligibility; approve rate versions and payment terms.
 - Review schema in disposable Supabase with real account A, B, suspended member, unauthenticated and HQ-only accounts. Verify grants, API exposure, RLS and all request mutations; no service-role key in clients.
