@@ -9,6 +9,8 @@ ST2.7: HQ PR #15 private operator controls and reviewed receipt reconciliation w
 ST2.8: synthetic database and mocked Auth/REST/storage-policy qualification passed before UI polish; actual browser, provider and bank qualification pending. Current-head CI must be checked separately.
 ST2.9: draft recruitment kit, selection and onboarding runbook, agreement outline and first-cohort operating plan prepared. Founder and legal/commercial approval, real provider qualification and channel review remain pending. No posts, invitations or promises published.
 
+ACT.1: central Ryzova Account identity contract and fixed account management links; same Core Auth project confirmed from both repository sources. Separate Studio session and seller authorization retained. See STUDIO-ACT-1-ACCOUNT-INTEGRATION.md.
+
 ## Launch checklist
 - Review all price scopes, labor/vendor costs, capacity, margins and payment provider eligibility; approve rate versions and payment terms.
 - Review schema in disposable Supabase with real account A, B, suspended member, unauthenticated and HQ-only accounts. Verify grants, API exposure, RLS and all request mutations; no service-role key in clients.

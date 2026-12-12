@@ -92,3 +92,43 @@ describe("private Studio corporate presentation",()=>{
   expect(response?.headers.get("Cache-Control")).toBe("private, no-store");
  });
 });
+
+describe("ACT.1 shared Ryzova Account identity",()=>{
+ it("links only to the fixed central account portal, never passes identity or session material",async()=>{
+  const f=fake();
+  const r=await handleSellerRequest(req("/seller?next=https://attacker.example&access_token=untrusted"),config,f);
+  const html=await r?.text();
+  expect(r?.status).toBe(200);
+  expect(html).toContain('href="https://account.ryzova.com/" rel="noreferrer"');
+  expect(html).toContain("existing Ryzova Account");
+  expect(html).toContain("Creating an account does not grant Studio access.");
+  expect(html).not.toContain("attacker.example");
+  expect(html).not.toContain("untrusted");
+  expect(r?.headers.get("Referrer-Policy")).toBe("no-referrer");
+  expect(f).not.toHaveBeenCalled();
+ });
+ it("does not grant seller access to a normal confirmed central account",async()=>{
+  const f=fake({...approved,app_metadata:{},user_metadata:{studio_reseller:"active"}});
+  const r=await handleSellerRequest(login(),config,f);
+  expect(r?.status).toBe(401);
+  expect(r?.headers.get("Set-Cookie")).toBeNull();
+  const dashboard=await handleSellerRequest(signed(),config,f);
+  expect(dashboard?.status).toBe(401);
+  expect(await dashboard?.text()).not.toContain("$250.00");
+  expect(f.mock.calls.every(c=>String(c[0]).startsWith(config.supabaseUrl+"/auth/v1/"))).toBe(true);
+ });
+ it("links approved sellers to central management without changing the Studio session boundary",async()=>{
+  const r=await handleSellerRequest(signed(),config,fake());
+  expect(r?.status).toBe(200);
+  expect(await r?.text()).toContain('href="https://account.ryzova.com/" rel="noreferrer"');
+  expect(r?.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(r?.headers.get("Set-Cookie")).toBeNull();
+ });
+ it("does not introduce a seller signup or cross-domain callback",async()=>{
+  const f=fake();
+  for(const path of ["/seller/signup","/seller/register","/seller/auth/callback"]){
+   expect((await handleSellerRequest(req(path),config,f))?.status).toBe(404);
+  }
+  expect(f).not.toHaveBeenCalled();
+ });
+});
