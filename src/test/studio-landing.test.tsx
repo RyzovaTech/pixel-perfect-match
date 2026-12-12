@@ -56,6 +56,8 @@ describe("ST2.UI.3 corporate mark",()=>{
   const doc=page();
   const mark=doc.querySelector("header svg.studio-brand-mark--animated");
   expect(mark?.getAttribute("viewBox")).toBe("0 0 32 32");
+  expect(mark?.classList.contains("size-14")).toBe(true);
+  expect(mark?.classList.contains("shrink-0")).toBe(true);
   expect(mark?.getAttribute("aria-hidden")).toBe("true");
   expect(Array.from(mark?.querySelectorAll("path")??[]).map(p=>p.getAttribute("d"))).toEqual(["M5 6h14l-5 6H5V6Z","M5 16h9l10 10h-9L5 16Z","M19 14l5-6h5l-8 10-2-4Z"]);
   expect(Array.from(mark?.querySelectorAll("path")??[]).map(p=>p.getAttribute("fill"))).toEqual(["#00c47f","#4475f6","#e7b643"]);
