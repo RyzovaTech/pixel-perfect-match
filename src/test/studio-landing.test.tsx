@@ -34,3 +34,19 @@ describe("ST2.UI public experience",()=>{
   expect(css).not.toMatch(/opacity:\s*0\s*[;}]/);
  });
 });
+
+describe("ST2.UI.2 corporate identity",()=>{
+ it("keeps corporate palette tokens and three-color visual roles",()=>{
+  const css=readFileSync("src/styles.css","utf8");
+  expect(css).toContain("--emerald: oklch(0.72 0.17 160)");
+  expect(css).toContain("--royal: oklch(0.6 0.2 265)");
+  expect(css).toContain("--gold: oklch(0.8 0.14 85)");
+  expect(css).toContain("--primary: oklch(0.64 0.17 160)");
+  expect(css).toContain('--font-sans: "Manrope"');
+  const doc=page();
+  expect(doc.querySelector("h1 .studio-hero-accent")).not.toBeNull();
+  expect(doc.querySelector("svg .studio-royal-detail")).not.toBeNull();
+  expect(doc.querySelector("svg .studio-gold-detail")).not.toBeNull();
+  expect(doc.querySelector("footer .studio-gold-detail")).not.toBeNull();
+ });
+});

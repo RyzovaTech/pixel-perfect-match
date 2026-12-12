@@ -47,9 +47,9 @@ function EngineeringVisual() {
         </g>
         <g className="studio-symbol" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M50 83h54v31H50zM50 91h54M58 87h1M65 87h1"/>
-          <path d="M424 91l-7 5 7 5m22-10 7 5-7 5m-8-16-6 22"/>
+          <path className="studio-royal-detail" d="M424 91l-7 5 7 5m22-10 7 5-7 5m-8-16-6 22"/>
           <rect x="65" y="297" width="25" height="43" rx="5"/><path d="M74 334h7"/>
-          <path d="M421 320l12 12 23-25"/>
+          <path className="studio-gold-detail" d="M421 320l12 12 23-25"/>
           <path d="M234 180h33l-12 13h-21zm0 23h21l23 23h-21zm35-3 11-13h12l-19 23z" fill="currentColor" stroke="none"/>
           <path d="M234 241h52" opacity=".4"/>
         </g>
@@ -72,11 +72,12 @@ export function StudioHome() {
           <a className="studio-nav-link studio-focus" href="mailto:support@ryzova.com">Contact</a>
         </nav>
       </header>
+      <div className="studio-brand-rule mx-auto max-w-6xl opacity-60" aria-hidden="true"/>
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-6 sm:px-12">
         <section className="grid items-center gap-10 py-14 sm:py-24 lg:grid-cols-[1.12fr_1fr] lg:gap-12" aria-labelledby="hero-heading">
           <div className="studio-entrance">
             <p className="mb-5 text-xs font-semibold tracking-widest text-brand-text uppercase">Software engineering</p>
-            <h1 id="hero-heading" className="text-[clamp(2.75rem,5.4vw,4.6rem)] leading-[1.12] font-extrabold tracking-tight">Your idea.<br /><span className="text-brand-text">Our engineering.</span></h1>
+            <h1 id="hero-heading" className="text-[clamp(2.75rem,5.4vw,4.6rem)] leading-[1.12] font-extrabold tracking-tight">Your idea.<br /><span className="studio-hero-accent">Our engineering.</span></h1>
             <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">Good ideas deserve great engineering. From a first website to a custom application, we help turn your requirements into something useful.</p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <a className="studio-cta studio-focus inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3.5 text-sm font-bold text-primary-foreground" href="mailto:support@ryzova.com">Discuss your idea <ArrowUpRight size={17} aria-hidden="true"/></a>
@@ -106,7 +107,7 @@ export function StudioHome() {
           <p className="mt-6 text-sm text-muted-foreground">Studio 2.0 is in preparation. Online ordering and payments are not yet available.</p>
         </section>
       </main>
-      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-border px-6 py-7 text-sm text-muted-foreground sm:px-12"><span>Ryzova · Rise over Horizon.</span><a className="studio-focus rounded hover:text-brand-text" href="https://ryzova.com">Explore Ryzova <ArrowUpRight className="inline" size={14} aria-hidden="true"/></a></footer>
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-border px-6 py-7 text-sm text-muted-foreground sm:px-12"><span>Ryzova · <span className="studio-gold-detail">Rise over Horizon.</span></span><a className="studio-focus rounded hover:text-brand-text" href="https://ryzova.com">Explore Ryzova <ArrowUpRight className="inline" size={14} aria-hidden="true"/></a></footer>
     </div>
   );
 }
