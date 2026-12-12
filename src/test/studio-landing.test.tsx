@@ -26,7 +26,7 @@ describe("ST2.UI public experience",()=>{
   expect(doc.body.textContent).toContain("Online ordering and payments are not yet available.");
  });
  it("scopes motion, respects reduced motion and keeps content visible",()=>{
-  const css=readFileSync("src/styles.css","utf8").split("/* ST2.UI")[1]!;
+  const css=readFileSync("src/styles.css","utf8").split("/* ST2.UI — scoped public presentation.")[1]!;
   expect(css).toContain("prefers-reduced-motion: no-preference");
   expect(css).toContain("prefers-reduced-motion: reduce");
   expect(css).toContain("animation: none !important");
