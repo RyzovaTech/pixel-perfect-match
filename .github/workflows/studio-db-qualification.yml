@@ -35,7 +35,10 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f docs/sql/STUDIO-SCHEMA-CANDIDATE.sql
           psql -X -v ON_ERROR_STOP=1 -f docs/sql/STUDIO-OPERATIONS-CANDIDATE.sql
           psql -X -v ON_ERROR_STOP=1 -f docs/sql/STUDIO-DELIVERY-FEED-CANDIDATE.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/TEST-HQ-GUARD-FIXTURE.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/STUDIO-HQ-OPERATOR-CANDIDATE.sql
       - name: Tenant, settlement and release gates
         run: |
           psql -X -v ON_ERROR_STOP=1 -f docs/sql/VERIFY-STUDIO-OPERATIONS.sql
           psql -X -v ON_ERROR_STOP=1 -f docs/sql/VERIFY-STUDIO-DELIVERY-FEED.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/VERIFY-STUDIO-HQ-OPERATOR.sql
