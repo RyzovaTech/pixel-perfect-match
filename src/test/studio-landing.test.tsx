@@ -84,3 +84,29 @@ describe("ST2.UI.3 corporate mark",()=>{
   expect(doc.querySelector("animate,animateTransform,script")).toBeNull();
  });
 });
+
+describe("ST2.UI.5 continuous engineering illustration",()=>{
+ it("normalizes all four signal paths and provides an independent native pause control",()=>{
+  const doc=page();
+  const figure=doc.querySelector("figure.studio-visual");
+  const signals=Array.from(figure?.querySelectorAll(".studio-signal path")??[]);
+  expect(signals).toHaveLength(4);
+  expect(signals.every(p=>p.getAttribute("pathLength")==="100")).toBe(true);
+  const control=figure?.querySelector("label .studio-engineering-pause");
+  expect(control?.getAttribute("type")).toBe("checkbox");
+  expect(control?.parentElement?.textContent).toContain("Pause diagram animation");
+  expect(doc.querySelector(".studio-logo-pause")).not.toBeNull();
+ });
+ it("keeps the diagram signal looping seamlessly with static fallbacks",()=>{
+  const all=readFileSync("src/styles.css","utf8");
+  const css=all.split("/* ST2.UI.5")[1]!.split("/* ST2.UI.3")[0]!;
+  expect(css).toContain("stroke-dasharray: 14 86");
+  expect(css).toContain("studio-engineering-flow 2.8s linear infinite");
+  expect(css).toContain("to { stroke-dashoffset: -100; }");
+  expect(css).toContain(":has(.studio-engineering-pause:checked)");
+  expect(css).toContain("prefers-reduced-motion: no-preference");
+  expect(css).toContain("prefers-reduced-motion: reduce");
+  expect(css).toContain("animation: none !important");
+  expect(all).not.toContain("studio-flow 2s linear 2");
+ });
+});
