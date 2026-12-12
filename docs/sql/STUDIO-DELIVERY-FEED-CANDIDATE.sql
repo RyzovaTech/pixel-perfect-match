@@ -111,4 +111,44 @@ create trigger studio_receipt_feed after insert or update of reversed_at on stud
 insert into studio.hq_receipt_feed
 select source_id,amount_cents,to_char(occurred_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),event_type,order_id
 from studio_ops.hq_receipt_events;
+-- Publish only while funded development remains open; serialize revision creation
+-- and QA completion on the same order lock.
+create function studio_ops.publish_preview(p_actor uuid,p_order uuid,p_digest text,p_summary text) returns uuid
+ language plpgsql security invoker set search_path='' as $
+declare o studio.orders%rowtype; next_revision integer; pid uuid;
+begin
+ perform studio_ops.require_operator(p_actor);
+ select * into strict o from studio.orders where id=p_order for update;
+ if o.status<>'development' or o.hold or studio_ops.settled(o.id,'advance')<>o.advance_cents
+ or not exists(select 1 from studio.members m where m.user_id=o.seller_id and m.active)
+ then raise exception 'Preview publication locked'; end if;
+ if p_digest is null or p_digest !~ '^[0-9a-f]{64} or p_summary is null or length(trim(p_summary)) not between 10 and 2000 then raise exception 'Invalid preview evidence'; end if;
+ select coalesce(max(revision),0)+1 into next_revision from studio.preview_reviews where order_id=o.id;
+ insert into studio.preview_reviews(order_id,seller_id,revision,digest,summary)
+ values(o.id,o.seller_id,next_revision,p_digest,trim(p_summary)) returning id into pid;
+ insert into studio_ops.events(order_id,actor,kind,detail) values(o.id,p_actor,'preview-published',jsonb_build_object('preview_id',pid,'revision',next_revision));
+ return pid;
+end $;
+revoke all on function studio_ops.publish_preview(uuid,uuid,text,text) from public,anon,authenticated,service_role;
+create or replace function studio_ops.submit_qa(p_actor uuid,p_order uuid,p_evidence text) returns void
+ language plpgsql security invoker set search_path='' as $
+declare o studio.orders%rowtype; p studio.preview_reviews%rowtype;
+begin
+ perform studio_ops.require_operator(p_actor);
+ select * into strict o from studio.orders where id=p_order for update;
+ if o.status<>'development' or o.hold or studio_ops.settled(o.id,'advance')<>o.advance_cents or p_evidence is null or length(trim(p_evidence)) not between 10 and 2000 then raise exception 'QA gate not satisfied'; end if;
+ select * into p from studio.preview_reviews where order_id=o.id order by revision desc limit 1;
+ if not found or not exists(select 1 from studio.preview_acceptances a where a.preview_id=p.id and a.seller_id=o.seller_id) then raise exception 'Latest preview acceptance required'; end if;
+ if not exists(select 1 from studio.members m where m.user_id=o.seller_id and m.active) then raise exception 'Seller inactive'; end if;
+ insert into studio.milestones(order_id,seller_id,label) values(o.id,o.seller_id,'QA passed');
+ insert into studio_ops.events(order_id,actor,kind,detail) values(o.id,p_actor,'qa-passed',jsonb_build_object('evidence',p_evidence,'preview_id',p.id,'digest',p.digest));
+ if o.total_cents=o.advance_cents then
+  update studio.orders set qa_passed=true,status='handoff-ready' where id=o.id;
+ else
+  insert into studio.invoices(order_id,seller_id,milestone,amount_cents) values(o.id,o.seller_id,'final',o.total_cents-o.advance_cents);
+  update studio.orders set qa_passed=true,status='awaiting-final' where id=o.id;
+ end if;
+end $;
+revoke all on function studio_ops.submit_qa(uuid,uuid,text) from public,anon,authenticated,service_role;
+
 commit;

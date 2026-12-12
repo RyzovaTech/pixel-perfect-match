@@ -15,7 +15,7 @@ do $$ begin
 end $$;
 reset role;
 do $$
-declare op uuid:='00000000-0000-4000-8000-000000000003'; req uuid; oid uuid; inv uuid; rid uuid; finalinv uuid; finalrid uuid; blocked boolean;
+declare op uuid:='00000000-0000-4000-8000-000000000003'; req uuid; oid uuid; inv uuid; rid uuid; finalinv uuid; finalrid uuid; pid uuid; blocked boolean;
 begin
  select id into strict req from studio.requests where client_ref='A';
  oid:=studio_ops.approve_request(op,req,'approved-test-v1','{"scope":"test only"}',25000,12500,0);
@@ -27,6 +27,12 @@ begin
  if (select status from studio.orders where id=oid)<>'awaiting-advance' then raise exception 'Partial funding advanced'; end if;
  perform studio_ops.verify_receipt(op,inv,7500,'bank-test-2');
  if (select status from studio.orders where id=oid)<>'development' then raise exception 'Advance failed'; end if;
+ blocked:=false; begin perform studio_ops.submit_qa(op,oid,'Disposable QA evidence'); exception when others then blocked:=true; end;
+ if not blocked then raise exception 'QA without preview acceptance'; end if;
+ pid:=studio_ops.publish_preview(op,oid,repeat('a',64),'Disposable preview evidence');
+ -- This operator-side fixture creates acceptance only to exercise financial transitions;
+ -- seller RLS and stale revision rejection are independently tested in delivery fixture.
+ insert into studio.preview_acceptances(preview_id,seller_id) values(pid,'00000000-0000-4000-8000-000000000001');
  perform studio_ops.submit_qa(op,oid,'Disposable QA evidence');
  select id into strict finalinv from studio.invoices where order_id=oid and milestone='final';
  finalrid:=studio_ops.verify_receipt(op,finalinv,12500,'bank-test-3');

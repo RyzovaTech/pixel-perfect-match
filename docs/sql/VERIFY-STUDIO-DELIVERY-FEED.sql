@@ -6,14 +6,18 @@ insert into studio_ops.operators(user_id,active) values('00000000-0000-4000-8000
 insert into studio.hq_receipt_readers(user_id,active) values('00000000-0000-4000-8000-000000000013',true);
 insert into studio.requests(id,seller_id,client_ref,package_id,brief) values('00000000-0000-4000-8000-000000000014','00000000-0000-4000-8000-000000000011','delivery','business-website','Synthetic delivery qualification');
 do $$
-declare op uuid:='00000000-0000-4000-8000-000000000013'; oid uuid; inv uuid;
+declare op uuid:='00000000-0000-4000-8000-000000000013'; oid uuid; inv uuid; pid uuid; blocked boolean:=false;
 begin
  oid:=studio_ops.approve_request(op,'00000000-0000-4000-8000-000000000014','test','{}',25000,12500,0);
  select id into strict inv from studio.invoices where order_id=oid;
  perform studio_ops.verify_receipt(op,inv,12500,'delivery-test-advance');
- insert into studio.preview_reviews(id,order_id,seller_id,revision,digest,summary) values
- ('00000000-0000-4000-8000-000000000015',oid,'00000000-0000-4000-8000-000000000011',1,repeat('a',64),'Synthetic preview one'),
- ('00000000-0000-4000-8000-000000000016',oid,'00000000-0000-4000-8000-000000000011',2,repeat('b',64),'Synthetic preview two');
+ pid:=studio_ops.publish_preview(op,oid,repeat('a',64),'Synthetic preview one');
+ -- Fixed synthetic IDs make subsequent RLS fixtures reproducible.
+ update studio.preview_reviews set id='00000000-0000-4000-8000-000000000015' where id=pid;
+ pid:=studio_ops.publish_preview(op,oid,repeat('b',64),'Synthetic preview two');
+ update studio.preview_reviews set id='00000000-0000-4000-8000-000000000016' where id=pid;
+ begin perform studio_ops.submit_qa(op,oid,'Synthetic QA evidence'); exception when others then blocked:=true; end;
+ if not blocked then raise exception 'QA without seller acceptance'; end if;
 end $$;
 set local role authenticated;
 select set_config('request.jwt.claims','{"is_anonymous":false,"aal":"aal2"}',true);
@@ -35,6 +39,9 @@ begin
  begin perform studio_ops.register_source(op,oid,'00000000-0000-4000-8000-000000000016',repeat('c',64),100); exception when others then denied:=true; end;
  if not denied then raise exception 'Early source release'; end if;
  perform studio_ops.submit_qa(op,oid,'Synthetic QA evidence');
+ denied:=false;
+ begin perform studio_ops.publish_preview(op,oid,repeat('d',64),'Unexpected new preview'); exception when others then denied:=true; end;
+ if not denied then raise exception 'Preview published after QA'; end if;
  select id into strict inv from studio.invoices where order_id=oid and milestone='final';
  perform studio_ops.verify_receipt(op,inv,12500,'delivery-test-final');
  perform studio_ops.register_source(op,oid,'00000000-0000-4000-8000-000000000016',repeat('c',64),100);
