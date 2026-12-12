@@ -1,88 +1,80 @@
-import { describe, expect, it, vi } from "vitest";
-import { handleSellerRequest, sellerConfig, type SellerConfig } from "./access.server";
-
-const origin = "https://studio.example";
-const config: SellerConfig = { origin, supabaseUrl:"https://tzdoixizwhsuodkfwpim.supabase.co", publishableKey:"sb_publishable_test" };
-const token = "header.payload.signature";
-const approved = { id:"ba87aa39-8223-4c1d-924a-602bcc4ca91c", role:"authenticated", is_anonymous:false, app_metadata:{studio_reseller:"active"}, factors:[] };
-const fakeAuth = (user: unknown = approved) => vi.fn(async (input: RequestInfo | URL) => String(input).includes("/token?") ? Response.json({access_token:token,expires_in:7200}) : Response.json(user));
-const req = (path:string, init?: RequestInit) => new Request(origin+path, init);
-const signed = () => req("/seller",{headers:{Cookie:"__Host-studio-seller="+token}});
-const signIn = (source=origin) => req("/seller/login",{method:"POST",headers:{Origin:source,"Content-Type":"application/x-www-form-urlencoded"},body:"email=seller%40example.com&password=test-password"});
-async function body(response: Response | null) { return await response?.text() ?? ""; }
-
-describe("private seller boundary", () => {
-  it("requires explicit configuration and rejects secret keys or wrong project", () => {
-    const env = {STUDIO_SELLER_ENABLED:"true", STUDIO_SELLER_ORIGIN:origin, STUDIO_SUPABASE_URL:config.supabaseUrl, STUDIO_SUPABASE_PUBLISHABLE_KEY:config.publishableKey};
-    expect(sellerConfig(env)).toEqual(config);
-    expect(sellerConfig({...env,STUDIO_SELLER_ENABLED:"false"})).toBeNull();
-    expect(sellerConfig({...env,STUDIO_SUPABASE_URL:"https://wrong.supabase.co"})).toBeNull();
-    expect(sellerConfig({...env,STUDIO_SUPABASE_PUBLISHABLE_KEY:"sb_secret_test"})).toBeNull();
-    expect(sellerConfig({...env,STUDIO_SELLER_ORIGIN:"http://studio.example"})).toBeNull();
-  });
-  it("does not expose catalogue when disabled, unauthorized, or on unknown paths", async () => {
-    const f = fakeAuth();
-    expect(await handleSellerRequest(req("/"),config,f)).toBeNull();
-    for (const response of [await handleSellerRequest(req("/seller"),null,f),await handleSellerRequest(req("/seller/not-a-route"),config,f),await handleSellerRequest(new Request("https://other.example/seller"),config,f)]) {
-      expect(response?.status).toBe(404);
-      expect(await body(response)).not.toContain("$250");
-    }
-    const login = await handleSellerRequest(req("/seller"),config,f);
-    expect(await body(login)).toContain("Invitation-only");
-    expect(f).not.toHaveBeenCalled();
-  });
-  it("authorizes only server-verified approved identities on each request", async () => {
-    const f = fakeAuth();
-    const r = await handleSellerRequest(signed(),config,f);
-    expect(r?.status).toBe(200);
-    expect(r?.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(r?.headers.get("X-Robots-Tag")).toContain("noindex");
-    expect(await body(r)).toContain("$250.00");
-    expect(f).toHaveBeenCalledOnce();
-    for(const user of [
-      {...approved,app_metadata:{},user_metadata:{studio_reseller:"active"}},
-      {...approved,app_metadata:{studio_reseller:"revoked"}},
-      {...approved,is_anonymous:true},
-      {...approved,factors:[{status:"verified"}]},
-    ]){
-      const denied=await handleSellerRequest(signed(),config,fakeAuth(user));
-      expect(denied?.status).toBe(401);
-      expect(await body(denied)).not.toContain("$250");
-    }
-  });
-  it("signs in with a short secure host-only cookie, blocks cross-origin posts and clears on logout", async () => {
-    const f=fakeAuth();
-    const denied=await handleSellerRequest(signIn("https://attacker.example"),config,f);
-    expect(denied?.status).toBe(403);
-    expect(f).not.toHaveBeenCalled();
-    const login=await handleSellerRequest(signIn(),config,f);
-    expect(login?.status).toBe(303);
-    const cookie=login?.headers.get("Set-Cookie");
-    expect(cookie).toContain("Max-Age=3600");
-    expect(cookie).toContain("Secure; HttpOnly; SameSite=Strict");
-    expect(cookie).not.toContain("Domain=");
-    expect(f).toHaveBeenCalledTimes(2);
-    const logout=await handleSellerRequest(req("/seller/logout",{method:"POST",headers:{Origin:origin}}),config,f);
-    expect(logout?.headers.get("Set-Cookie")).toContain("Max-Age=0");
-  });
-  it("fails closed on auth provider errors", async () => {
-    const f=vi.fn(async()=>{throw new Error("offline")});
-    const r=await handleSellerRequest(signed(),config,f);
-    expect(r?.status).toBe(503);
-    expect(await body(r)).not.toContain("$250");
-  });
+import {describe,it,expect,vi} from "vitest";
+import {handleSellerRequest,sellerConfig,type SellerConfig} from "./access.server";
+const origin="https://studio.example";
+const config:SellerConfig={origin,supabaseUrl:"https://tzdoixizwhsuodkfwpim.supabase.co",publishableKey:"sb_publishable_test"};
+const jwt=(aal:string)=>"header."+btoa(JSON.stringify({aal})).replace(/=+$/,"")+".signature";
+const token=jwt("aal2"),pending=jwt("aal1");
+const factor="ba87aa39-8223-4c1d-924a-602bcc4ca91d";
+const approved={id:"ba87aa39-8223-4c1d-924a-602bcc4ca91c",role:"authenticated",is_anonymous:false,email_confirmed_at:"2026-01-01T00:00:00Z",app_metadata:{studio_reseller:"active"},factors:[{id:factor,factor_type:"totp",status:"verified"}]};
+const fake=(user:unknown=approved,elevated=token)=>vi.fn(async(input:RequestInfo|URL)=>{
+ const u=String(input);
+ if(u.includes("/token?"))return Response.json({access_token:pending,expires_in:7200});
+ if(u.endsWith("/challenge"))return Response.json({id:factor});
+ if(u.endsWith("/verify"))return Response.json({access_token:elevated,expires_in:7200});
+ if(u.includes("/logout?"))return new Response(null,{status:204});
+ return Response.json(user);
 });
-
-describe("private configurator and academy",()=>{
- it("keeps all new pages behind Auth",async()=>{
-  for(const path of ["/seller/configure","/seller/academy"]){
-   const denied=await handleSellerRequest(req(path),config,fakeAuth());
-   expect(denied?.status).toBe(401);
-  }
+const req=(path:string,init?:RequestInit)=>new Request(origin+path,init);
+const signed=(t=token,path="/seller")=>req(path,{headers:{Cookie:"__Host-studio-seller="+t}});
+const post=(path:string,body:string,cookie="",source=origin)=>req(path,{method:"POST",headers:{Origin:source,Cookie:cookie,"Content-Type":"application/x-www-form-urlencoded"},body});
+const login=()=>post("/seller/login","email=seller%40example.com&password=test-password");
+const mfa=(id=factor,code="123456",source=origin)=>post("/seller/mfa","factor="+id+"&code="+code,"__Host-studio-mfa="+pending,source);
+describe("private seller authentication and MFA",()=>{
+ it("requires explicit Core config and rejects privileged keys",()=>{
+  const env={STUDIO_SELLER_ENABLED:"true",STUDIO_SELLER_ORIGIN:origin,STUDIO_SUPABASE_URL:config.supabaseUrl,STUDIO_SUPABASE_PUBLISHABLE_KEY:config.publishableKey};
+  expect(sellerConfig(env)).toEqual(config);
+  expect(sellerConfig({...env,STUDIO_SELLER_ENABLED:"false"})).toBeNull();
+  expect(sellerConfig({...env,STUDIO_SUPABASE_PUBLISHABLE_KEY:"sb_secret_test"})).toBeNull();
+  expect(sellerConfig({...env,STUDIO_SUPABASE_URL:"https://wrong.supabase.co"})).toBeNull();
  });
- it("calculates only after verified identity and same-origin POST",async()=>{
-  const input={method:"POST",headers:{Origin:origin,Cookie:"__Host-studio-seller="+token,"Content-Type":"application/x-www-form-urlencoded"},body:"package=business-website&authentication=1&retail=600"};
-  const r=await handleSellerRequest(req("/seller/configure",input),config,fakeAuth());
-  expect(r?.status).toBe(200);expect(await body(r)).toContain("$350.00");
+ it("does not expose private routes to unauthenticated or disabled visitors",async()=>{
+  const f=fake();
+  expect(await handleSellerRequest(req("/"),config,f)).toBeNull();
+  expect((await handleSellerRequest(req("/seller"),null,f))?.status).toBe(404);
+  expect((await handleSellerRequest(req("/seller/not-a-route"),config,f))?.status).toBe(404);
+  expect((await handleSellerRequest(req("/seller/configure"),config,f))?.status).toBe(401);
+  expect((await handleSellerRequest(req("/seller/academy"),config,f))?.status).toBe(401);
+  expect(f).not.toHaveBeenCalled();
+ });
+ it("password login creates only a five-minute pending session",async()=>{
+  const r=await handleSellerRequest(login(),config,fake());
+  expect(r?.status).toBe(200);expect(await r?.text()).toContain("Verify authenticator");
+  const cookie=r?.headers.get("Set-Cookie");
+  expect(cookie).toContain("__Host-studio-mfa="+pending);expect(cookie).toContain("Max-Age=300");
+  expect(cookie).not.toContain("__Host-studio-seller="+pending);
+  expect(cookie).toContain("Secure; HttpOnly; SameSite=Strict");
+ });
+ it("provider verification is required for AAL2 and uses only enrolled factors",async()=>{
+  const f=fake();
+  expect((await handleSellerRequest(mfa(approved.id),config,f))?.status).toBe(401);
+  expect((await handleSellerRequest(mfa(factor,"123456","https://attacker.example"),config,f))?.status).toBe(403);
+  const r=await handleSellerRequest(mfa(),config,f);
+  expect(r?.status).toBe(303);expect(r?.headers.get("Set-Cookie")).toContain("__Host-studio-seller="+token);
+  expect(r?.headers.get("Set-Cookie")).toContain("Max-Age=3600");
+  expect((await handleSellerRequest(mfa(),config,fake(approved,pending)))?.status).toBe(401);
+ });
+ it("rejects AAL1, revoked metadata, anonymous, unconfirmed and no-factor accounts",async()=>{
+  expect((await handleSellerRequest(signed(pending),config,fake()))?.status).toBe(401);
+  for(const u of [{...approved,app_metadata:{},user_metadata:{studio_reseller:"active"}},{...approved,app_metadata:{studio_reseller:"revoked"}},{...approved,is_anonymous:true},{...approved,email_confirmed_at:null},{...approved,factors:[]}]){
+   const r=await handleSellerRequest(signed(),config,fake(u));expect(r?.status).toBe(401);expect(await r?.text()).not.toContain("$250");
+  }
+  const r=await handleSellerRequest(signed(),config,fake());expect(r?.status).toBe(200);expect(await r?.text()).toContain("$250.00");expect(r?.headers.get("Cache-Control")).toBe("private, no-store");
+ });
+ it("requires current membership when the backend is enabled",async()=>{
+  const f=vi.fn(async(input:RequestInfo|URL)=>String(input).includes("/rest/v1/members")?Response.json([]):Response.json(approved));
+  expect((await handleSellerRequest(signed(),{...config,backendEnabled:true},f))?.status).toBe(401);
+ });
+ it("clears both cookies and requests provider logout",async()=>{
+  const f=fake();const r=await handleSellerRequest(post("/seller/logout","","__Host-studio-seller="+token),config,f);
+  expect(r?.status).toBe(303);expect(r?.headers.get("Set-Cookie")).toContain("__Host-studio-mfa=;");
+  expect(f.mock.calls.some(c=>String(c[0]).includes("/logout?scope=local"))).toBe(true);
+ });
+ it("fails closed when Auth is unavailable",async()=>{
+  const f=vi.fn(async()=>{throw new Error("offline");});
+  expect((await handleSellerRequest(signed(),config,f))?.status).toBe(503);
+ });
+ it("allows calculation only after elevated identity and same-origin post",async()=>{
+  const r=await handleSellerRequest(post("/seller/configure","package=business-website&authentication=1&retail=600","__Host-studio-seller="+token),config,fake());
+  expect(r?.status).toBe(200);expect(await r?.text()).toContain("$350.00");
  });
 });

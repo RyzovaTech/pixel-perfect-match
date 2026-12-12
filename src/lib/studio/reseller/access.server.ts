@@ -4,6 +4,7 @@ import { studioRead, studioInsert, type StudioTable } from "./data.server";
 import { ACADEMY } from "./academy";
 import { SALES_RESOURCES } from "./sales-resources";
 import {fetchSourceArchive,validManifest} from "./delivery.server";
+import {assurance,authSession,sellerIdentity,challengeSeller,logoutSeller} from "./mfa.server";
 
 export type SellerConfig = Readonly<{ origin: string; supabaseUrl: string; publishableKey: string; backendEnabled?: boolean; deliveryEnabled?: boolean }>;
 const COOKIE = "__Host-studio-seller";
@@ -94,26 +95,27 @@ const clearCookie = `${COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=S
 function sessionCookie(token: string, expiresIn: number) {
   return `${COOKIE}=${token}; Path=/; Max-Age=${Math.min(3600, Math.floor(expiresIn))}; Secure; HttpOnly; SameSite=Strict`;
 }
-function sessionToken(request: Request): string | null {
-  const matches = (request.headers.get("Cookie") ?? "").split(";").map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+"="));
+function sessionToken(request: Request, name = COOKIE): string | null {
+  const matches = (request.headers.get("Cookie") ?? "").split(";").map(s=>s.trim()).filter(s=>s.startsWith(name+"="));
   if (matches.length !== 1) return null;
-  const token = matches[0]?.slice(COOKIE.length+1) ?? "";
+  const token = matches[0]?.slice(name.length+1) ?? "";
   return token.length <= 3500 && TOKEN.test(token) ? token : null;
 }
+const MFA_COOKIE="__Host-studio-mfa";
+const clearMfa=MFA_COOKIE+"=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict";
 async function verifyUser(config: SellerConfig, token: string, fetcher: typeof fetch): Promise<boolean> {
-  const response = await fetcher(config.supabaseUrl+"/auth/v1/user", { headers: { apikey: config.publishableKey, Authorization: "Bearer "+token }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000) });
-  if (!response.ok) return false;
-  const user = asRecord(await response.json());
-  const meta = asRecord(user?.["app_metadata"]);
-  // Reject MFA-enrolled accounts until a qualified MFA challenge flow is implemented.
-  const factors = user?.["factors"];
-  const authorized = typeof user?.["id"] === "string" && UUID.test(user["id"]) &&
-    user["is_anonymous"] === false && user["role"] === "authenticated" &&
-    meta?.["studio_reseller"] === "active" &&
-    (factors === undefined || (Array.isArray(factors) && factors.length === 0));
-  if (!authorized || !config.backendEnabled) return authorized;
+  // The exact token is validated by Auth before using its assurance claim.
+  const user=await sellerIdentity(config,token,fetcher);
+  if(!user||!user.factors.length||assurance(token)!=="aal2")return false;
+  if(!config.backendEnabled)return true;
   const rows=await studioRead(config,token,"members",fetcher);
-  return rows.length===1 && rows[0]?.["user_id"]===user?.["id"];
+  return rows.length===1&&rows[0]?.["user_id"]===user.id;
+}
+function mfaPage(factors:string[],token:string,expires:number){
+ const r=page("Verify authenticator",`<h1>Verify authenticator</h1><p>Use the current six-digit code from your enrolled authenticator.</p><form class="login" method="post" action="/seller/mfa"><label for="factor">Authenticator</label><select id="factor" name="factor">${factors.map((id,i)=>`<option value="${id}">Authenticator ${i+1}</option>`).join("")}</select><label for="code">Code</label><input id="code" name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required><button>Verify</button></form><p>Lost your authenticator? Contact Ryzova.</p>`);
+ r.headers.append("Set-Cookie",clearCookie);
+ r.headers.append("Set-Cookie",MFA_COOKIE+"="+token+"; Path=/; Max-Age="+Math.min(300,Math.floor(expires))+"; Secure; HttpOnly; SameSite=Strict");
+ return r;
 }
 async function form(request: Request) {
   if (!(request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/x-www-form-urlencoded")) return null;
@@ -141,7 +143,7 @@ export async function handleSellerRequest(request: Request, config: SellerConfig
   if (url.pathname !== "/seller" && !url.pathname.startsWith("/seller/")) return null;
   if (!config || url.origin !== config.origin) return unavailable();
   const path = url.pathname;
-  if (path !== "/seller" && path !== "/seller/login" && path !== "/seller/logout" && path !== "/seller/configure" && path !== "/seller/academy" && path !== "/seller/orders" && path !== "/seller/changes" && path !== "/seller/delivery" && path !== "/seller/delivery/download") return unavailable();
+  if (path !== "/seller" && path !== "/seller/login" && path !== "/seller/logout" && path !== "/seller/configure" && path !== "/seller/academy" && path !== "/seller/orders" && path !== "/seller/changes" && path !== "/seller/delivery" && path !== "/seller/delivery/download" && path !== "/seller/mfa") return unavailable();
   try {
     if(path==="/seller/delivery"||path==="/seller/delivery/download"){
       if(!config.backendEnabled||!config.deliveryEnabled)return unavailable();
@@ -200,7 +202,21 @@ export async function handleSellerRequest(request: Request, config: SellerConfig
     }
     if (request.method !== "POST" || path === "/seller") return page("Method not allowed", "<h1>Method not allowed</h1>", 405, {Allow:path === "/seller" ? "GET" : "POST"});
     if (request.headers.get("Origin") !== config.origin) return page("Access denied", "<h1>Access denied</h1>", 403);
-    if (path === "/seller/logout") return redirect(clearCookie);
+    if(path==="/seller/logout"){
+      const token=sessionToken(request)??sessionToken(request,MFA_COOKIE);
+      let confirmed=true;
+      if(token){try{confirmed=await logoutSeller(config,token,fetcher);}catch{confirmed=false;}}
+      const r=confirmed?redirect(clearCookie):login("Browser session cleared. Provider sign-out could not be confirmed.",503,{"Set-Cookie":clearCookie});
+      r.headers.append("Set-Cookie",clearMfa);return r;
+    }
+    if(path==="/seller/mfa"){
+      const pending=sessionToken(request,MFA_COOKIE),fields=await form(request);
+      const factor=fields?.get("factor")??"",code=fields?.get("code")??"";
+      if(!pending||!fields||fields.getAll("factor").length!==1||fields.getAll("code").length!==1||[...fields.keys()].some(k=>!["factor","code"].includes(k)))return login("Invalid or expired verification. Sign in again.",401,{"Set-Cookie":clearMfa});
+      const session=await challengeSeller(config,pending,factor,code,fetcher);
+      if(!session||!(await verifyUser(config,session.token,fetcher)))return login("Verification failed. Sign in again.",401,{"Set-Cookie":clearMfa});
+      const r=redirect(sessionCookie(session.token,session.expires));r.headers.append("Set-Cookie",clearMfa);return r;
+    }
     const fields = await form(request);
     const email = fields?.get("email")?.trim() ?? "", password = fields?.get("password") ?? "";
     if (!fields || fields.getAll("email").length !== 1 || fields.getAll("password").length !== 1 || !email || email.length > 254 || !password || password.length > 1024) return login("Invalid sign-in details.", 400);
@@ -209,9 +225,10 @@ export async function handleSellerRequest(request: Request, config: SellerConfig
       body:JSON.stringify({email,password}), cache:"no-store", redirect:"error", signal:AbortSignal.timeout(8000),
     });
     if (!response.ok) return login("Sign-in unavailable. Check your details or contact support.", response.status === 429 ? 429 : 401);
-    const data = asRecord(await response.json());
-    const token = data?.["access_token"], expires = data?.["expires_in"];
-    if (typeof token !== "string" || token.length > 3500 || !TOKEN.test(token) || typeof expires !== "number" || !Number.isFinite(expires) || expires < 1 || !(await verifyUser(config, token, fetcher))) return login("Sign-in unavailable. Check your details or contact support.",401);
-    return redirect(sessionCookie(token, expires));
+    const session=authSession(await response.json());
+    if(!session)return login("Sign-in unavailable.",401);
+    const user=await sellerIdentity(config,session.token,fetcher);
+    if(!user||!user.factors.length)return login("Access unavailable. Contact Ryzova to enroll an approved authenticator.",401);
+    return mfaPage(user.factors,session.token,session.expires);
   } catch { return page("Temporarily unavailable", "<h1>Temporarily unavailable</h1><p>Try again later or contact support.</p>", 503); }
 }
