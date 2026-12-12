@@ -1,0 +1,2 @@
+# ST2.5C preview and QA closure
+Latest accepted preview required before QA finalization; operator preview publication and QA serialize on the order row, require funded development, active member and no hold. New revisions cannot be published after QA. This candidate uses trusted internal SQL operator only, not an exposed API. Seller accepts via RLS; real preview viewing, authenticated MFA and operator UI still pending. No production database modifications.
