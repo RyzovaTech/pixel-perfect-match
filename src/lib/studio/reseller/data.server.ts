@@ -6,6 +6,9 @@ const selections={
  invoices:"id,order_id,milestone,amount_cents,currency,issued_at",
  milestones:"id,order_id,label,completed_at",
  changes:"id,order_id,description,status,created_at",
+ preview_reviews:"id,order_id,revision,digest,summary,created_at",
+ preview_acceptances:"preview_id,accepted_at",
+ source_artifacts:"order_id,preview_id,object_name,sha256,byte_size",
 } as const;
 export type StudioTable=keyof typeof selections;
 function headers(config:SellerConfig,token:string) {
@@ -19,7 +22,7 @@ export async function studioRead(config:SellerConfig,token:string,table:StudioTa
  if(!Array.isArray(data)||data.some(v=>!v||typeof v!=="object"||Array.isArray(v)))throw new Error("Invalid Studio response");
  return data as Record<string,unknown>[];
 }
-export async function studioInsert(config:SellerConfig,token:string,table:"requests"|"changes",payload:Record<string,unknown>,fetcher:typeof fetch=fetch){
+export async function studioInsert(config:SellerConfig,token:string,table:"requests"|"changes"|"preview_acceptances",payload:Record<string,unknown>,fetcher:typeof fetch=fetch){
  if(!config.backendEnabled)throw new Error("Studio backend disabled");
  const response=await fetcher(config.supabaseUrl+"/rest/v1/"+table,{method:"POST",headers:{...headers(config,token),"Content-Profile":"studio","Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(payload),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)});
  return response.status===201;

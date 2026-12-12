@@ -3,8 +3,9 @@ import { parseConfiguration, requestPayload, PACKAGES } from "./configuration";
 import { studioRead, studioInsert, type StudioTable } from "./data.server";
 import { ACADEMY } from "./academy";
 import { SALES_RESOURCES } from "./sales-resources";
+import {fetchSourceArchive,validManifest} from "./delivery.server";
 
-export type SellerConfig = Readonly<{ origin: string; supabaseUrl: string; publishableKey: string; backendEnabled?: boolean }>;
+export type SellerConfig = Readonly<{ origin: string; supabaseUrl: string; publishableKey: string; backendEnabled?: boolean; deliveryEnabled?: boolean }>;
 const COOKIE = "__Host-studio-seller";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
@@ -26,7 +27,7 @@ export function sellerConfig(runtime: unknown): SellerConfig | null {
   try {
     const parsed = new URL(origin);
     if (parsed.protocol !== "https:" || parsed.origin !== origin) return null;
-    return { origin, supabaseUrl: url, publishableKey: key, ...(value("STUDIO_BACKEND_ENABLED") === "true" ? {backendEnabled:true} : {}) };
+    return { origin, supabaseUrl: url, publishableKey: key, ...(value("STUDIO_BACKEND_ENABLED") === "true" ? {backendEnabled:true,...(value("STUDIO_DELIVERY_ENABLED")==="true"?{deliveryEnabled:true}:{})} : {}) };
   } catch { return null; }
 }
 
@@ -48,8 +49,8 @@ function login(message = "", status = 200, extra: Record<string,string> = {}) {
   return page("Seller access", `<h1>Seller access</h1><p>Invitation-only access for approved Ryzova Studio resellers.</p>${message ? `<p role="alert" class="note">${message}</p>` : ""}<form class="login" action="/seller/login" method="post"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024"><button>Sign in</button></form><p>Need access or assistance? <a href="mailto:support@ryzova.com">Contact Ryzova</a>.</p>`, status, extra);
 }
 function money(cents: number) { return new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents/100); }
-function dashboard(backendEnabled = false) {
-  return page("Private seller workspace", `<h1>Your business workspace</h1><p class="note">Private preview · illustrative wholesale rates only. ${backendEnabled?"Scope requests can be submitted; no checkout or automated payment is enabled.":"No order, invoice or payment can be created yet."}</p><form action="/seller/logout" method="post"><button>Sign out</button></form><nav aria-label="Workspace"><p><a href="/seller/configure">Configure a package</a> · <a href="/seller/academy">Seller Academy</a> · <a href="/seller/orders">Orders &amp; project tracking</a></p></nav><h2>Wholesale catalogue</h2><div class="grid"><section class="card"><h2>${BUSINESS_WEBSITE.name}</h2><p class="price">${money(BUSINESS_WEBSITE.baseCents)}</p><ul>${BUSINESS_WEBSITE.included.map(v=>`<li>${v}</li>`).join("")}</ul></section><section class="card"><h2>Optional add-ons</h2><ul>${Object.values(DRAFT_ADDONS).map(v=>`<li>${v.name}: ${money(v.cents)}</li>`).join("")}${Object.values(DRAFT_RECURRING).map(v=>`<li>${v.name}: ${money(v.cents)}/month</li>`).join("")}</ul><p>Paid external services are separate. All scopes and rates require final approval.</p></section></div><h2>Operations</h2><div class="grid"><section class="card"><h2>Orders & payments</h2><p>${backendEnabled?"View your requests, approved orders and invoices in the orders workspace.":"Not enabled. No live order data is connected."}</p></section><section class="card"><h2>Projects & deliveries</h2><p>Full verified settlement and QA are required for handoff. Automated source delivery is not enabled.</p></section><section class="card"><h2>Seller academy</h2><p>You own your customer, brand and retail price. Ryzova provides agreed engineering and does not solicit your customers. Never promise unapproved features or deadlines.</p></section><section class="card"><h2>Support</h2><p>Ask about scope, technical questions or delivery.</p><a href="mailto:support@ryzova.com">Email Ryzova</a></section></div>`);
+function dashboard(backendEnabled = false,deliveryEnabled = false) {
+  return page("Private seller workspace", `<h1>Your business workspace</h1><p class="note">Private preview · illustrative wholesale rates only. ${backendEnabled?"Scope requests can be submitted; no checkout or automated payment is enabled.":"No order, invoice or payment can be created yet."}</p><form action="/seller/logout" method="post"><button>Sign out</button></form><nav aria-label="Workspace"><p><a href="/seller/configure">Configure a package</a> · <a href="/seller/academy">Seller Academy</a> · <a href="/seller/orders">Orders &amp; project tracking</a>${deliveryEnabled?' · <a href="/seller/delivery">Reviews &amp; delivery</a>':""}</p></nav><h2>Wholesale catalogue</h2><div class="grid"><section class="card"><h2>${BUSINESS_WEBSITE.name}</h2><p class="price">${money(BUSINESS_WEBSITE.baseCents)}</p><ul>${BUSINESS_WEBSITE.included.map(v=>`<li>${v}</li>`).join("")}</ul></section><section class="card"><h2>Optional add-ons</h2><ul>${Object.values(DRAFT_ADDONS).map(v=>`<li>${v.name}: ${money(v.cents)}</li>`).join("")}${Object.values(DRAFT_RECURRING).map(v=>`<li>${v.name}: ${money(v.cents)}/month</li>`).join("")}</ul><p>Paid external services are separate. All scopes and rates require final approval.</p></section></div><h2>Operations</h2><div class="grid"><section class="card"><h2>Orders & payments</h2><p>${backendEnabled?"View your requests, approved orders and invoices in the orders workspace.":"Not enabled. No live order data is connected."}</p></section><section class="card"><h2>Projects & deliveries</h2><p>Full verified settlement and QA are required for handoff. Automated source delivery is not enabled.</p></section><section class="card"><h2>Seller academy</h2><p>You own your customer, brand and retail price. Ryzova provides agreed engineering and does not solicit your customers. Never promise unapproved features or deadlines.</p></section><section class="card"><h2>Support</h2><p>Ask about scope, technical questions or delivery.</p><a href="mailto:support@ryzova.com">Email Ryzova</a></section></div>`);
 }
 function escapeText(value: string) { return value.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] ?? "")); }
 function configure(fields?: URLSearchParams, error = false) {
@@ -70,6 +71,23 @@ async function orders(config: SellerConfig, token: string, fetcher: typeof fetch
  const [requests=[],approved=[],invoices=[],milestones=[],changes=[]]=await Promise.all(names.map(name=>studioRead(config,token,name,fetcher)));
  const render=(title:string,rows:Record<string,unknown>[],keys:string[])=>`<section class="card"><h2>${title}</h2>${rows.length?rows.map(row=>`<dl>${keys.map(k=>`<dt>${escapeText(k.replaceAll("_"," "))}</dt><dd>${escapeText(k.endsWith("_cents")&&typeof row[k]==="number"?money(row[k] as number):String(row[k]??""))}</dd>`).join("")}</dl><hr>`).join(""):"<p>No records.</p>"}</section>`;
  return page("Orders",`<p><a href="/seller">Back to workspace</a></p><h1>Orders & project tracking</h1><p class="note">Scope requests are not payable orders. Invoices are issued only by Ryzova after approval. Do not include customer credentials or unnecessary personal information.</p>${notice?`<p role="status">${escapeText(notice)}</p>`:""}<section class="card"><h2>Submit a scope request</h2><form method="post" action="/seller/orders"><label for="reference">Your internal project reference (not customer contact)</label><input id="reference" name="reference" maxlength="100" required><label for="package">Package</label><select id="package" name="package">${Object.entries(PACKAGES).map(([id,label])=>`<option value="${id}">${label}</option>`).join("")}</select><label for="brief">Requirements (20–2000 characters)</label><textarea id="brief" name="brief" minlength="20" maxlength="2000" required style="width:100%;min-height:120px"></textarea><label>Additional pages<input name="extraPage" type="number" min="0" max="10" value="0"></label><label><input style="width:auto" name="authentication" type="checkbox" value="1"> Authentication</label><label><input style="width:auto" name="database" type="checkbox" value="1"> Database module</label><label>Extra revision rounds<input name="minorRevision" type="number" min="0" max="10" value="0"></label><label><input style="width:auto" name="hosting" type="checkbox" value="1"> Hosting</label><label><input style="width:auto" name="maintenance" type="checkbox" value="1"> Maintenance</label><p><button>Submit scope request</button></p></form></section><div class="grid">${render("Scope requests",requests,["client_ref","package_id","created_at"])}${render("Approved orders",approved,["id","status","total_cents","advance_cents","monthly_cents","hold","qa_passed"])}${render("Invoices",invoices,["id","order_id","milestone","amount_cents","currency","issued_at"])}${render("Project milestones",milestones,["order_id","label","completed_at"])}${render("Change requests",changes,["order_id","description","status"])}</div><section class="card"><h2>Request a scope change</h2><form method="post" action="/seller/changes"><label for="order">Order ID</label><input id="order" name="order" required maxlength="36"><label for="description">Change description</label><textarea id="description" name="description" minlength="10" maxlength="2000" required style="width:100%;min-height:100px"></textarea><p><button>Submit for review</button></p></form><p>New work requires a separate approved quotation. No automatic charge is created.</p></section>`);
+}
+
+async function deliveryWorkspace(config:SellerConfig,token:string,fetcher:typeof fetch){
+ const [previews,acceptances,artifacts,orders]=await Promise.all([
+  studioRead(config,token,"preview_reviews",fetcher),studioRead(config,token,"preview_acceptances",fetcher),studioRead(config,token,"source_artifacts",fetcher),studioRead(config,token,"orders",fetcher)]);
+ const approved=new Set(acceptances.map(a=>a["preview_id"]));
+ const cards=previews.filter(p=>typeof p["id"]==="string"&&UUID.test(p["id"])&&typeof p["order_id"]==="string"&&UUID.test(p["order_id"])&&typeof p["revision"]==="number"&&Number.isSafeInteger(p["revision"])).map(p=>{
+  const latest=!previews.some(n=>n["order_id"]===p["order_id"]&&typeof n["revision"]==="number"&&n["revision"]>(p["revision"] as number));
+  const order=orders.find(o=>o["id"]===p["order_id"]);
+  const canAccept=latest&&!approved.has(p["id"])&&order?.["hold"]===false&&["development","qa"].includes(String(order["status"]));
+  return `<section class="card"><h2>Preview revision ${p["revision"]}</h2><p>Order: ${escapeText(String(p["order_id"]))}</p><p>${escapeText(String(p["summary"]??""))}</p><p>Digest: <code style="overflow-wrap:anywhere">${escapeText(String(p["digest"]??""))}</code></p><p>${approved.has(p["id"])?"Accepted":latest?"Current revision":"Superseded"}</p>${canAccept?`<form method="post" action="/seller/delivery"><input type="hidden" name="preview" value="${p["id"]}"><label><input type="checkbox" style="width:auto" name="confirmed" value="yes" required> I reviewed this exact revision against the agreed scope.</label><button>Accept preview</button></form>`:""}</section>`;
+ });
+ const downloads=artifacts.map(r=>{
+  const id=String(r["order_id"]??"");const m=validManifest(r,id);
+  return m?`<section class="card"><h2>Source archive</h2><p>Order: ${id}</p><p>${m.size} bytes · SHA-256 <code style="overflow-wrap:anywhere">${m.hash}</code></p><a href="/seller/delivery/download?order=${id}">Download verified ZIP</a></section>`:"<section class='card'><p>Archive unavailable through this interface. Contact support.</p></section>";
+ });
+ return page("Reviews and delivery",`<p><a href="/seller">Back to workspace</a></p><h1>Reviews &amp; delivery</h1><p class="note">Review the exact preview through the agreed private channel before acceptance. Download availability requires verified settlement and release approval. No public sharing links.</p><h2>Preview records</h2><div class="grid">${cards.join("")||"<p>No preview records.</p>"}</div><h2>Released source archives</h2><div class="grid">${downloads.join("")||"<p>No available source archives.</p>"}</div>`);
 }
 
 const clearCookie = `${COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict`;
@@ -123,8 +141,26 @@ export async function handleSellerRequest(request: Request, config: SellerConfig
   if (url.pathname !== "/seller" && !url.pathname.startsWith("/seller/")) return null;
   if (!config || url.origin !== config.origin) return unavailable();
   const path = url.pathname;
-  if (path !== "/seller" && path !== "/seller/login" && path !== "/seller/logout" && path !== "/seller/configure" && path !== "/seller/academy" && path !== "/seller/orders" && path !== "/seller/changes") return unavailable();
+  if (path !== "/seller" && path !== "/seller/login" && path !== "/seller/logout" && path !== "/seller/configure" && path !== "/seller/academy" && path !== "/seller/orders" && path !== "/seller/changes" && path !== "/seller/delivery" && path !== "/seller/delivery/download") return unavailable();
   try {
+    if(path==="/seller/delivery"||path==="/seller/delivery/download"){
+      if(!config.backendEnabled||!config.deliveryEnabled)return unavailable();
+      const token=sessionToken(request);
+      if(!token||!(await verifyUser(config,token,fetcher)))return login("Access unavailable. Please sign in again.",401,{"Set-Cookie":clearCookie});
+      if(path==="/seller/delivery/download"){
+        if(request.method!=="GET")return page("Method not allowed","<h1>Method not allowed</h1>",405);
+        const id=url.searchParams.get("order")??"";
+        if(url.searchParams.getAll("order").length!==1||!UUID.test(id))return unavailable();
+        return await fetchSourceArchive(config,token,id,fetcher)??unavailable();
+      }
+      if(request.method==="GET")return deliveryWorkspace(config,token,fetcher);
+      if(request.method!=="POST")return page("Method not allowed","<h1>Method not allowed</h1>",405);
+      if(request.headers.get("Origin")!==config.origin)return page("Access denied","<h1>Access denied</h1>",403);
+      const fields=await form(request),id=fields?.get("preview")??"";
+      if(!fields||!UUID.test(id)||fields.get("confirmed")!=="yes"||fields.getAll("preview").length!==1||fields.getAll("confirmed").length!==1||[...fields.keys()].some(k=>!["preview","confirmed"].includes(k)))return page("Invalid review","<h1>Invalid review</h1>",400);
+      if(!await studioInsert(config,token,"preview_acceptances",{preview_id:id},fetcher))return page("Review not recorded","<h1>Review not recorded</h1><p>Refresh your review list or contact support.</p>",409);
+      return new Response(null,{status:303,headers:{...baseHeaders,Location:"/seller/delivery"}});
+    }
     if (path === "/seller/orders" || path === "/seller/changes") {
       const token = sessionToken(request);
       if (!token || !(await verifyUser(config,token,fetcher))) return login("Access unavailable. Please sign in again.",401,{"Set-Cookie":clearCookie});
@@ -160,7 +196,7 @@ export async function handleSellerRequest(request: Request, config: SellerConfig
     if (request.method === "GET" && path === "/seller") {
       const token = sessionToken(request);
       if (!token) return login();
-      return await verifyUser(config, token, fetcher) ? dashboard(config.backendEnabled) : login("Access unavailable. Please sign in again.", 401, {"Set-Cookie":clearCookie});
+      return await verifyUser(config, token, fetcher) ? dashboard(config.backendEnabled,config.deliveryEnabled) : login("Access unavailable. Please sign in again.", 401, {"Set-Cookie":clearCookie});
     }
     if (request.method !== "POST" || path === "/seller") return page("Method not allowed", "<h1>Method not allowed</h1>", 405, {Allow:path === "/seller" ? "GET" : "POST"});
     if (request.headers.get("Origin") !== config.origin) return page("Access denied", "<h1>Access denied</h1>", 403);
