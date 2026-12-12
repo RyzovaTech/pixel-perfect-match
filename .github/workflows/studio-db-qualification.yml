@@ -38,9 +38,13 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f docs/sql/TEST-HQ-GUARD-FIXTURE.sql
           psql -X -v ON_ERROR_STOP=1 -f docs/sql/STUDIO-HQ-OPERATOR-CANDIDATE.sql
           psql -X -v ON_ERROR_STOP=1 -f docs/sql/STUDIO-AUTH-GUARD-CANDIDATE.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/TEST-STORAGE-FIXTURE.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/STUDIO-SOURCE-STORAGE-CANDIDATE.sql
       - name: Tenant, settlement and release gates
         run: |
           psql -X -v ON_ERROR_STOP=1 -f docs/sql/VERIFY-STUDIO-OPERATIONS.sql
           psql -X -v ON_ERROR_STOP=1 -f docs/sql/VERIFY-STUDIO-DELIVERY-FEED.sql
           psql -X -v ON_ERROR_STOP=1 -f docs/sql/VERIFY-STUDIO-HQ-OPERATOR.sql
           psql -X -v ON_ERROR_STOP=1 -f docs/sql/VERIFY-STUDIO-AUTH-GUARD.sql
+      - name: Integrated seller-to-HQ order and storage policy qualification
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/VERIFY-STUDIO-END-TO-END.sql
