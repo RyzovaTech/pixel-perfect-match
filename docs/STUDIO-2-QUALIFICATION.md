@@ -7,7 +7,7 @@ ST2.4/5: scope requests, order/invoice/receipt/preview/QA gates and source manif
 ST2.6: 100 Q&A, eight templates and server-side Academy search; content approval pending.
 ST2.7: HQ PR #15 private operator controls and reviewed receipt reconciliation with revision-safe save; matching synthetic ledger qualification passed. Live integration pending.
 ST2.8: synthetic database and mocked Auth/REST/storage-policy qualification passed before UI polish; actual browser, provider and bank qualification pending. Current-head CI must be checked separately.
-ST2.9: recruitment draft only. No posts, invitations or promises published.
+ST2.9: draft recruitment kit, selection and onboarding runbook, agreement outline and first-cohort operating plan prepared. Founder and legal/commercial approval, real provider qualification and channel review remain pending. No posts, invitations or promises published.
 
 ## Launch checklist
 - Review all price scopes, labor/vendor costs, capacity, margins and payment provider eligibility; approve rate versions and payment terms.

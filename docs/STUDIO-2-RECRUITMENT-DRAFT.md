@@ -1,16 +1,16 @@
-# ST2.9 recruitment draft — not published
-
-## Draft post (after launch approval)
-**Build your own software services business — without a development team**
-
-Ryzova Studio is preparing an invitation-only white-label development supplier program for independent resellers. You own your brand, customer relationship, retail prices and collections. We provide scoped engineering and delivery at agreed wholesale rates.
-
-No joining fee, no commission withdrawal, no recruitment-based earnings, no guaranteed income. You manage sales, customer expectations and contracts. Development starts after the agreed advance and delivery follows verified settlement and QA.
-
-If you are interested in the first limited cohort, contact Ryzova with your business background, target market and experience finding customers. Do not submit customer credentials or private data.
-
-## Onboarding
-Screen for reliable communication, ability to collect scope, honest marketing and customer management. Review reseller agreement, no client poaching, confidentiality, delivery and third-party cost terms; issue an invitation only after approval. Train using the Academy before accepting orders.
-
-## Publishing gate
-Verify each subreddit's current rules, permitted promotional and B2B posts, account eligibility, title and disclosure requirements before posting. Do not post commission-only job ads or mass-message users. Founder approval, payment acceptance and commercial/security qualification required. No actual recruitment has occurred.
+# ST2.9 — Independent reseller pilot recruitment kit (DRAFT, DO NOT PUBLISH)
+## Positioning
+Ryzova Studio is a wholesale software engineering supplier, not an employer, sales-agent program, franchise or recruitment-income scheme. Independent businesses own their brand, customer relationship, retail quote, contract and collections. Ryzova provides agreed engineering, QA, documentation and bounded support; no customer solicitation. No joining fees, commissions, wallet, recruitment rewards or income guarantees.
+## Proposed first cohort
+Start with up to three approved independent resellers and one active project across the whole cohort until measured delivery capacity is known. Founder must approve both limits. Do not advertise guaranteed seats, delivery dates, prices or earnings. Prioritize ordinary scoped business websites; other work only after manual cost/scope review. No recurring services until billing, supplier costs and terms are qualified.
+## Draft outreach — community post (only where permitted)
+Title: Looking for independent web-service businesses interested in a white-label engineering supplier
+Body: I am building Ryzova Studio, a wholesale engineering service for independent resellers. You manage your own customers, brand and retail prices; we deliver agreed software scopes at a separately agreed wholesale price. This is a B2B supplier relationship, not a job or a commission program. No joining fee or recruitment rewards, and no guaranteed income. We are preparing a small invitation-only pilot. If you already serve businesses or are building a genuine service business, and this arrangement fits your market, contact support@ryzova.com with a short introduction, target customer type and how you handle requirements. Please do not send customer data or credentials. Scope, availability and terms require written confirmation. 
+## Draft outreach — permission-based direct reply
+Hi [Name], thanks for your interest in Ryzova Studio. We provide scoped wholesale engineering for independent service businesses; you manage your brand, retail prices and customer contracts. If you'd like to discuss fit, tell me about your target customer type, sales process and a sample non-sensitive project brief. There is no joining fee or promised earnings. The pilot is invitation-only and subject to confirmed readiness and capacity. If it isn't a fit, no further follow-up is needed.
+## Draft response — accepted for review, not an invitation
+Thanks for sharing your business approach. We would like to continue the review. Before offering access, we need to confirm the written reseller terms, onboarding, MFA and current capacity. Please do not take customer deposits or promise delivery based on this message.
+## Draft response — not selected
+Thank you for your interest. We cannot offer a pilot place at present. No payment or further action is required. We will only contact you again if you have opted in and a suitable opportunity becomes available.
+## Publication controls
+Check the current rules of each intended community, promotional/B2B permissions, moderator approval where required, platform account eligibility and disclosures. No mass outreach, scraping, unsolicited repeat messages, fake testimonials or job advertisements. No platform-specific channel is approved by this document. Founder approves exact copy and channel after release gates. Track opt-outs and honor them.
