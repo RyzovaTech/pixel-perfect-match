@@ -1,5 +1,5 @@
 /* Only the public offline notice is cached. Never cache app HTML, APIs, credentials, or artifacts. */
-const CACHE='ryzova-studio-offline-v1';
+const CACHE='ryzova-studio-offline-v2';
 const OFFLINE='/studio-offline.html';
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE).then(cache=>cache.add(new Request(OFFLINE,{cache:'reload',credentials:'omit'}))));

@@ -78,3 +78,17 @@ describe("private seller authentication and MFA",()=>{
   expect(r?.status).toBe(200);expect(await r?.text()).toContain("$350.00");
  });
 });
+
+describe("private Studio corporate presentation",()=>{
+ it("uses corporate palette without altering the private CSP or loading external fonts",async()=>{
+  const response=await handleSellerRequest(req("/seller"),config,fake());
+  const html=await response?.text();
+  expect(html).toContain("--emerald:oklch(0.72 0.17 160)");
+  expect(html).toContain("--royal:oklch(0.6 0.2 265)");
+  expect(html).toContain("--gold:oklch(0.8 0.14 85)");
+  expect(html).toContain("Manrope,system-ui,sans-serif");
+  expect(html).not.toContain("fonts.googleapis.com");
+  expect(response?.headers.get("Content-Security-Policy")).toBe("default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  expect(response?.headers.get("Cache-Control")).toBe("private, no-store");
+ });
+});
