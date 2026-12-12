@@ -26,7 +26,7 @@ describe("ST2.UI public experience",()=>{
   expect(doc.body.textContent).toContain("Online ordering and payments are not yet available.");
  });
  it("scopes motion, respects reduced motion and keeps content visible",()=>{
-  const css=readFileSync("src/styles.css","utf8").split("/* ST2.UI")[1]!;
+  const css=readFileSync("src/styles.css","utf8").split("/* ST2.UI — scoped public presentation.")[1]!;
   expect(css).toContain("prefers-reduced-motion: no-preference");
   expect(css).toContain("prefers-reduced-motion: reduce");
   expect(css).toContain("animation: none !important");
@@ -48,5 +48,37 @@ describe("ST2.UI.2 corporate identity",()=>{
   expect(doc.querySelector("svg .studio-royal-detail")).not.toBeNull();
   expect(doc.querySelector("svg .studio-gold-detail")).not.toBeNull();
   expect(doc.querySelector("footer .studio-gold-detail")).not.toBeNull();
+ });
+});
+
+describe("ST2.UI.3 corporate mark",()=>{
+ it("preserves the exact mark geometry and sets three static colours in phase A",()=>{
+  const doc=page();
+  const mark=doc.querySelector("header svg.studio-brand-mark--animated");
+  expect(mark?.getAttribute("viewBox")).toBe("0 0 32 32");
+  expect(mark?.getAttribute("aria-hidden")).toBe("true");
+  expect(Array.from(mark?.querySelectorAll("path")??[]).map(p=>p.getAttribute("d"))).toEqual(["M5 6h14l-5 6H5V6Z","M5 16h9l10 10h-9L5 16Z","M19 14l5-6h5l-8 10-2-4Z"]);
+  expect(Array.from(mark?.querySelectorAll("path")??[]).map(p=>p.getAttribute("fill"))).toEqual(["#00c47f","#4475f6","#e7b643"]);
+  expect(doc.querySelector("header a")?.textContent?.trim()).toBe("Ryzova Studio");
+  const pause=doc.querySelector("label .studio-logo-pause");
+  expect(pause?.getAttribute("type")).toBe("checkbox");
+  expect(pause?.parentElement?.textContent).toContain("Pause logo animation");
+ });
+ it("uses the agreed complete nine-second colour cycle, with a pause and reduced-motion fallback",()=>{
+  const css=readFileSync("src/styles.css","utf8").split("/* ST2.UI.3")[1]!.split("/* ST2.UI —")[0]!;
+  expect(css).toContain("--phase-a: var(--emerald); --phase-b: var(--royal); --phase-c: var(--gold)");
+  expect(css).toContain("--phase-a: var(--royal); --phase-b: var(--gold); --phase-c: var(--emerald)");
+  expect(css).toContain("--phase-a: var(--gold); --phase-b: var(--emerald); --phase-c: var(--royal)");
+  expect(css).toContain("studio-logo-colour-cycle 9s linear infinite");
+  expect(css).toContain("100% { fill: var(--phase-a); }");
+  expect(css).toContain(":has(.studio-logo-pause:checked)");
+  expect(css).toContain("prefers-reduced-motion: reduce");
+  expect(css).not.toMatch(/transform:|opacity:|filter:/);
+ });
+ it.each(["studio-icon.svg","studio-maskable.svg"])("keeps %s static with the same geometry and palette",name=>{
+  const doc=new DOMParser().parseFromString(readFileSync("public/"+name,"utf8"),"image/svg+xml");
+  expect(Array.from(doc.querySelectorAll("path")).map(p=>p.getAttribute("d"))).toEqual(["M5 6h14l-5 6H5V6Z","M5 16h9l10 10h-9L5 16Z","M19 14l5-6h5l-8 10-2-4Z"]);
+  expect(Array.from(doc.querySelectorAll("path")).map(p=>p.getAttribute("fill"))).toEqual(["#00c47f","#4475f6","#e7b643"]);
+  expect(doc.querySelector("animate,animateTransform,script")).toBeNull();
  });
 });
