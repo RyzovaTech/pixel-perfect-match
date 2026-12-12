@@ -122,7 +122,7 @@ begin
  if o.status<>'development' or o.hold or studio_ops.settled(o.id,'advance')<>o.advance_cents
  or not exists(select 1 from studio.members m where m.user_id=o.seller_id and m.active)
  then raise exception 'Preview publication locked'; end if;
- if p_digest is null or p_digest !~ '^[0-9a-f]{64} or p_summary is null or length(trim(p_summary)) not between 10 and 2000 then raise exception 'Invalid preview evidence'; end if;
+ if p_digest is null or p_digest !~ '^[0-9a-f]{64}$' or p_summary is null or length(trim(p_summary)) not between 10 and 2000 then raise exception 'Invalid preview evidence'; end if;
  select coalesce(max(revision),0)+1 into next_revision from studio.preview_reviews where order_id=o.id;
  insert into studio.preview_reviews(order_id,seller_id,revision,digest,summary)
  values(o.id,o.seller_id,next_revision,p_digest,trim(p_summary)) returning id into pid;
