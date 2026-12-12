@@ -65,7 +65,7 @@ export function StudioHome() {
       <a href="#main-content" className="studio-skip">Skip to content</a>
       <div aria-hidden="true" className="studio-ambient pointer-events-none absolute inset-x-0 top-0 -z-10 h-[52rem]"/>
       <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-7 sm:px-12">
-        <a href="https://ryzova.com" className="studio-focus flex items-center gap-3 text-lg font-bold"><BrandMark className="size-8" animated /> Ryzova Studio</a>
+        <a href="https://ryzova.com" className="studio-focus flex items-center gap-3 text-lg font-bold"><BrandMark className="size-14 shrink-0" animated /> Ryzova Studio</a>
         <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground sm:gap-x-8">
           <a className="studio-nav-link studio-focus" href="#services">Services</a>
           <a className="studio-nav-link studio-focus" href="#process">Process</a>
