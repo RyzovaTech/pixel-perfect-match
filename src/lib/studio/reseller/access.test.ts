@@ -23,7 +23,7 @@ describe("private seller boundary", () => {
   it("does not expose catalogue when disabled, unauthorized, or on unknown paths", async () => {
     const f = fakeAuth();
     expect(await handleSellerRequest(req("/"),config,f)).toBeNull();
-    for (const response of [await handleSellerRequest(req("/seller"),null,f),await handleSellerRequest(req("/seller/orders"),config,f),await handleSellerRequest(new Request("https://other.example/seller"),config,f)]) {
+    for (const response of [await handleSellerRequest(req("/seller"),null,f),await handleSellerRequest(req("/seller/not-a-route"),config,f),await handleSellerRequest(new Request("https://other.example/seller"),config,f)]) {
       expect(response?.status).toBe(404);
       expect(await body(response)).not.toContain("$250");
     }
