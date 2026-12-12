@@ -65,7 +65,7 @@ export function StudioHome() {
       <a href="#main-content" className="studio-skip">Skip to content</a>
       <div aria-hidden="true" className="studio-ambient pointer-events-none absolute inset-x-0 top-0 -z-10 h-[52rem]"/>
       <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-7 sm:px-12">
-        <a href="https://ryzova.com" className="studio-focus flex items-center gap-3 text-lg font-bold"><BrandMark className="size-8" /> Ryzova Studio</a>
+        <a href="https://ryzova.com" className="studio-focus flex items-center gap-3 text-lg font-bold"><BrandMark className="size-8" animated /> Ryzova Studio</a>
         <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground sm:gap-x-8">
           <a className="studio-nav-link studio-focus" href="#services">Services</a>
           <a className="studio-nav-link studio-focus" href="#process">Process</a>
@@ -107,7 +107,7 @@ export function StudioHome() {
           <p className="mt-6 text-sm text-muted-foreground">Studio 2.0 is in preparation. Online ordering and payments are not yet available.</p>
         </section>
       </main>
-      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-border px-6 py-7 text-sm text-muted-foreground sm:px-12"><span>Ryzova · <span className="studio-gold-detail">Rise over Horizon.</span></span><a className="studio-focus rounded hover:text-brand-text" href="https://ryzova.com">Explore Ryzova <ArrowUpRight className="inline" size={14} aria-hidden="true"/></a></footer>
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-border px-6 py-7 text-sm text-muted-foreground sm:px-12"><span>Ryzova · <span className="studio-gold-detail">Rise over Horizon.</span></span><label className="studio-logo-motion-control cursor-pointer"><input type="checkbox" className="studio-logo-pause studio-focus" /> Pause logo animation</label><a className="studio-focus rounded hover:text-brand-text" href="https://ryzova.com">Explore Ryzova <ArrowUpRight className="inline" size={14} aria-hidden="true"/></a></footer>
     </div>
   );
 }
