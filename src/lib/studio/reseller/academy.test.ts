@@ -3,7 +3,7 @@ import {ACADEMY} from "./academy";
 import {SALES_RESOURCES} from "./sales-resources";
 describe("ST2.6 academy coverage",()=>{
  it("contains at least 100 unique actionable questions",()=>{
-  const entries=ACADEMY.flatMap(topic=>[...topic.entries]);
+  const entries=ACADEMY.flatMap<{q:string;a:string}>(topic=>[...topic.entries]);
   expect(entries.length).toBeGreaterThanOrEqual(100);
   expect(new Set(entries.map(v=>v.q)).size).toBe(entries.length);
   expect(entries.every(v=>v.a.length>20)).toBe(true);
