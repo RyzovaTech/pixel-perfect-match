@@ -132,3 +132,48 @@ describe("ACT.1 shared Ryzova Account identity",()=>{
   expect(f).not.toHaveBeenCalled();
  });
 });
+
+describe("ACT.2A production access and CAPTCHA",()=>{
+ const productionEnv={STUDIO_SELLER_ENABLED:"true",STUDIO_SELLER_ORIGIN:"https://studio.ryzova.com",STUDIO_SUPABASE_URL:config.supabaseUrl,STUDIO_SUPABASE_PUBLISHABLE_KEY:config.publishableKey,VERCEL_ENV:"production"};
+ const captchaSiteKey="synthetic-site-key";
+ const secured={...config,captchaSiteKey,backendEnabled:true};
+ it("fails closed unless production has membership backend and valid explicit CAPTCHA config",()=>{
+  expect(sellerConfig(productionEnv)).toBeNull();
+  expect(sellerConfig({...productionEnv,STUDIO_BACKEND_ENABLED:"true"})).toBeNull();
+  expect(sellerConfig({...productionEnv,STUDIO_TURNSTILE_SITE_KEY:captchaSiteKey})).toBeNull();
+  expect(sellerConfig({...productionEnv,STUDIO_BACKEND_ENABLED:"true",STUDIO_TURNSTILE_SITE_KEY:'invalid"key'})).toBeNull();
+  expect(sellerConfig({...productionEnv,STUDIO_SELLER_ORIGIN:origin,STUDIO_BACKEND_ENABLED:"true",STUDIO_TURNSTILE_SITE_KEY:captchaSiteKey})).toBeNull();
+  expect(sellerConfig({...productionEnv,STUDIO_BACKEND_ENABLED:"true",STUDIO_TURNSTILE_SITE_KEY:captchaSiteKey})?.backendEnabled).toBe(true);
+ });
+ it("limits CAPTCHA script and frame permission to the login document",async()=>{
+  const r=await handleSellerRequest(req("/seller"),secured,fake());
+  expect(await r?.text()).toContain('data-sitekey="'+captchaSiteKey+'"');
+  expect(r?.headers.get("Content-Security-Policy")).toContain("script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com");
+  const f=vi.fn(async(input:RequestInfo|URL)=>String(input).includes("/rest/v1/members")?Response.json([{user_id:approved.id}]):Response.json(approved));
+  const dash=await handleSellerRequest(signed(),secured,f);
+  expect(dash?.status).toBe(200);
+  expect(dash?.headers.get("Content-Security-Policy")).not.toContain("challenges.cloudflare.com");
+  expect(await dash?.text()).not.toContain("turnstile/v0/api.js");
+ });
+ it("rejects missing, duplicate or oversized CAPTCHA before calling Auth",async()=>{
+  const f=fake();
+  for(const suffix of ["","&cf-turnstile-response=one&cf-turnstile-response=two","&cf-turnstile-response="+("x".repeat(2049))]){
+   const r=await handleSellerRequest(post("/seller/login","email=seller%40example.com&password=test-password"+suffix),secured,f);
+   expect(r?.status).toBe(400);
+  }
+  expect(f).not.toHaveBeenCalled();
+ });
+ it("forwards the CAPTCHA response to Auth and fails on provider rejection",async()=>{
+  const f=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>Response.json({code:"captcha_failed"},{status:400}));
+  const r=await handleSellerRequest(post("/seller/login","email=seller%40example.com&password=test-password&cf-turnstile-response=synthetic-token"),secured,f);
+  expect(r?.status).toBe(401);
+  expect(r?.headers.get("Set-Cookie")).toBeNull();
+  expect(f).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({email:"seller@example.com",password:"test-password",gotrue_meta_security:{captcha_token:"synthetic-token"}});
+ });
+ it("rejects an elevated seller after membership disappears or TOTP is removed",async()=>{
+  const f=vi.fn(async(input:RequestInfo|URL)=>String(input).includes("/rest/v1/members")?Response.json([]):Response.json(approved));
+  expect((await handleSellerRequest(signed(),secured,f))?.status).toBe(401);
+  expect((await handleSellerRequest(signed(),secured,fake({...approved,factors:[]})))?.status).toBe(401);
+ });
+});

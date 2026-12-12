@@ -15,7 +15,30 @@ do $test$ begin if exists(select 1 from studio.members) then raise exception 'Ot
 select set_config('request.jwt.claims','{"is_anonymous":false,"aal":"aal2","session_id":"00000000-0000-4000-8000-000000000071"}',true);
 insert into studio.requests(client_ref,package_id,brief) values('valid','business-website','Synthetic authorized request');
 do $test$ begin if (select count(*) from studio.requests)<>1 then raise exception 'Valid elevated session denied';end if;end $test$;
+-- ACT.2A: a normal account cannot provision itself, even with an elevated token.
 reset role;
+insert into auth.users(id,raw_app_meta_data) values('00000000-0000-4000-8000-000000000063','{}');
+insert into auth.sessions(id,user_id) values('00000000-0000-4000-8000-000000000073','00000000-0000-4000-8000-000000000063');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000063',true);
+select set_config('request.jwt.claims','{"is_anonymous":false,"aal":"aal2","session_id":"00000000-0000-4000-8000-000000000073"}',true);
+do $test$ begin
+ if exists(select 1 from studio.members) then raise exception 'Ordinary account membership leak';end if;
+ begin insert into studio.members(user_id,active) values(auth.uid(),true);raise exception 'Self-provisioning allowed';exception when insufficient_privilege then null;end;
+end $test$;
+reset role;
+update studio.members set active=false where user_id='00000000-0000-4000-8000-000000000061';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000061',true);
+select set_config('request.jwt.claims','{"is_anonymous":false,"aal":"aal2","session_id":"00000000-0000-4000-8000-000000000071"}',true);
+do $test$ begin if exists(select 1 from studio.requests) then raise exception 'Suspended seller retained access';end if;end $test$;
+reset role;
+update studio.members set active=true where user_id='00000000-0000-4000-8000-000000000061';
+insert into hq.members(slot,user_id) values(1,'00000000-0000-4000-8000-000000000061');
+set local role authenticated;
+do $test$ begin if exists(select 1 from studio.requests) then raise exception 'HQ overlap permitted seller access';end if;end $test$;
+reset role;
+delete from hq.members where slot=1;
 update auth.users set raw_app_meta_data='{}' where id='00000000-0000-4000-8000-000000000061';
 set local role authenticated;
 do $test$ begin if exists(select 1 from studio.requests) then raise exception 'Revoked app metadata still authorized';end if;end $test$;
